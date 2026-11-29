@@ -20,8 +20,7 @@ Go back to the root directory.
 cd ..
 ```
 
-## OpenSky secrets
-Create an account at [OpenSky](https://opensky-network.org/) and request credentials for API client. You will be given a JSON file with your ID and a secret.
+## Secrets
 
 Create a secrets directory in the project's root. 
 ```bash
@@ -29,10 +28,23 @@ mkdir secrets
 cd secrets
 ```
 
-Add the following files to the secrets directory. Paste your ID and secret into those files respectively.
+### OpenAQ
+1. Create an account at [OpenAQ](https://openaq.org/) and copy your API key from account settings.
+2. Create the secret file in the `secrets/` directory:
+
+`touch secrets/openaq_api_key.txt`
+
+3. Paste your API key into `secrets/openaq_api_key.txt` (no spaces or extra lines).
+
+
+### OpenSky secrets
+Create an account at [OpenSky](https://opensky-network.org/) and request credentials for API client. You will be given a JSON file with your ID and a secret.
+
 ```bash
 touch opensky_client_id.txt opensky_client_secret.txt
 ```
+
+Add the following files to the secrets directory. Paste your ID and secret into those files respectively.
 
 Navigate back to the root directory.
 ```bash

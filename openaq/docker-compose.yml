@@ -1,0 +1,29 @@
+services:
+  openaq_ingestion:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: openaq_ingestion
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      LATITUDE_MIN: "${LATITUDE_MIN:-35.0}"
+      LATITUDE_MAX: "${LATITUDE_MAX:-65.0}"
+      LONGITUDE_MIN: "${LONGITUDE_MIN:--10.0}"
+      LONGITUDE_MAX: "${LONGITUDE_MAX:-30.0}"
+    secrets:
+      - source: openaq_api_key
+        target: /run/secrets/openaq_api_key
+    volumes:
+      - openaq_data:/app/data
+      - openaq_logs:/app/logs
+
+secrets:
+  openaq_api_key:
+    file: ../secrets/openaq_api_key.txt
+
+volumes:
+  openaq_data:
+  openaq_logs:

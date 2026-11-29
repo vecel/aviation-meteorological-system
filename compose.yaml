@@ -1,6 +1,7 @@
 include:
   - hadoop/compose.yaml
   - nifi/compose.yaml
+  - openaq/docker-compose.yml
 
 networks:
   default:
