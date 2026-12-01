@@ -19,7 +19,7 @@ services:
   datanode_1:
     <<: *hadoop_common
     container_name: datanode_1
-    hostname: datanode_1
+    hostname: datanode1
     command: ["hdfs", "datanode"]
     depends_on: [namenode]
     volumes:
@@ -28,7 +28,7 @@ services:
   datanode_2:
     <<: *hadoop_common
     container_name: datanode_2
-    hostname: datanode_2
+    hostname: datanode2
     command: ["hdfs", "datanode"]
     depends_on: [namenode]
     volumes:

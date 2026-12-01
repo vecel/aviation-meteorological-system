@@ -24,7 +24,8 @@ done
 echo "Initializing warehouse directories"
 
 hdfs dfs -mkdir -p /raw
-hdfs dfs -chown -R nifi:raw /raw
-hdfs dfs -chmod -R 755 /raw
+hdfs dfs -chgrp -R raw /raw
+hdfs dfs -chmod -R 775 /raw
+hdfs dfs -setfacl -R -m group:raw:rwx /raw
 
 wait "$ID"
