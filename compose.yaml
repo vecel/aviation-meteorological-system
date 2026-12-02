@@ -3,6 +3,7 @@ include:
   - kafka/compose.yml
   - nifi/compose.yaml
   - openaq/compose.yml
+  - openmeteo/compose.yml
 
 networks:
   default:
