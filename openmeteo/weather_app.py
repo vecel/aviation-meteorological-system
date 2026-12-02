@@ -1,0 +1,235 @@
+from datetime import datetime, timezone
+from pathlib import Path
+from time import monotonic, sleep
+from typing import List
+from uuid import uuid4
+
+from global_land_mask import globe
+import numpy as np
+import pandas as pd
+import requests
+
+from toolkit import build_logger, write_csv_safely
+from toolkit.api._parameters import (
+    BATCH_SIZE,
+    INITIAL_PAST_DAYS,
+    LAND_GRID_STEP,
+    LATITUDE_LIMITS,
+    LONGITUDE_LIMITS,
+    POLL_INTERVAL_SECONDS,
+    SEA_GRID_STEP,
+)
+
+DATA_FOLDER_PATH = Path("/app/data")
+GRID_CSV = DATA_FOLDER_PATH / "grid_points.csv"
+STATE_CSV = DATA_FOLDER_PATH / "grid_state.csv"
+FILES_OUTPUT_DIR = Path("/app/data/output")
+APP_LOG_PATH = Path("/app/logs/weather_app.log")
+
+OPENMETEO_URL = "https://api.open-meteo.com/v1/forecast"
+HOURLY_VARIABLES = [
+    "temperature_2m",
+    "precipitation",
+    "cloud_cover",
+    "visibility",
+    "surface_pressure",
+    "wind_speed_10m",
+    "wind_direction_10m",
+    "wind_gusts_10m",
+    "weather_code",
+]
+
+
+def _write_batch_atomic(df: pd.DataFrame, output_dir: Path) -> Path:
+    output_dir.mkdir(parents=True, exist_ok=True)
+    timestamp_str = datetime.now(timezone.utc).strftime("%Y-%m-%d_%H-%M-%S")
+    unique_suffix = uuid4().hex[:8]
+    final_name = f"{timestamp_str}_{unique_suffix}.csv"
+    temp_path = output_dir / f".{final_name}"
+    final_path = output_dir / final_name
+
+    df.to_csv(temp_path, index=False)
+    temp_path.replace(final_path)
+    return final_path
+
+
+def _north_africa_mask(lat: np.ndarray, lon: np.ndarray) -> np.ndarray:
+    """Return True for coordinates located in North Africa (Morocco, Algeria, Tunisia)."""
+    morocco = (lat < 35.9) & (lon < 12.0)
+    algeria_tunisia = (lat < 37.4) & (lon >= -5.3) & (lon < 12.0)
+    return morocco | algeria_tunisia
+
+
+def _build_adaptive_grid(logger) -> pd.DataFrame:
+    """Generate dense grid over European land and coarse grid over sea."""
+    lat_min, lat_max = LATITUDE_LIMITS
+    lon_min, lon_max = LONGITUDE_LIMITS
+
+    # 1. Gsta siatka dla ldu (z wyczeniem Afryki Pónocnej)
+    land_lats = np.arange(lat_min, lat_max + LAND_GRID_STEP / 2, LAND_GRID_STEP)
+    land_lons = np.arange(lon_min, lon_max + LAND_GRID_STEP / 2, LAND_GRID_STEP)
+    la_grid, lo_grid = np.meshgrid(land_lats, land_lons, indexing="ij")
+    la_flat, lo_flat = la_grid.ravel(), lo_grid.ravel()
+    land_mask = globe.is_land(la_flat, lo_flat) & (~_north_africa_mask(la_flat, lo_flat))
+
+    land_df = pd.DataFrame({
+        "Longitude": np.round(lo_flat[land_mask], 6),
+        "Latitude": np.round(la_flat[land_mask], 6),
+        "IsLand": True,
+    })
+
+    # 2. Rzadka siatka dla morza
+    sea_lats = np.arange(lat_min, lat_max + SEA_GRID_STEP / 2, SEA_GRID_STEP)
+    sea_lons = np.arange(lon_min, lon_max + SEA_GRID_STEP / 2, SEA_GRID_STEP)
+    sla_grid, slo_grid = np.meshgrid(sea_lats, sea_lons, indexing="ij")
+    sla_flat, slo_flat = sla_grid.ravel(), slo_grid.ravel()
+    sea_mask = (~globe.is_land(sla_flat, slo_flat)) & (~_north_africa_mask(sla_flat, slo_flat))
+
+    sea_df = pd.DataFrame({
+        "Longitude": np.round(slo_flat[sea_mask], 6),
+        "Latitude": np.round(sla_flat[sea_mask], 6),
+        "IsLand": False,
+    })
+
+    grid_df = pd.concat([land_df, sea_df], ignore_index=True)
+    grid_df.insert(0, "PointKey", np.arange(1, len(grid_df) + 1))
+
+    logger.info(
+        "Built adaptive grid: %d land points (step=%.2f) + %d sea points (step=%.2f) = %d total",
+        len(land_df),
+        LAND_GRID_STEP,
+        len(sea_df),
+        SEA_GRID_STEP,
+        len(grid_df),
+    )
+    write_csv_safely(df=grid_df, target_path=GRID_CSV, logger=logger)
+    return grid_df
+
+
+def _load_or_init_state(logger) -> pd.DataFrame:
+    if STATE_CSV.is_file():
+        state_df = pd.read_csv(STATE_CSV)
+        logger.info("Loaded existing grid state from %s (%d points)", STATE_CSV, len(state_df))
+        return state_df
+
+    grid_df = _build_adaptive_grid(logger)
+    grid_df["LastTimestamp"] = pd.NA
+    write_csv_safely(df=grid_df, target_path=STATE_CSV, logger=logger)
+    return grid_df
+
+
+def _resolve_past_days(batch_df: pd.DataFrame, now_utc: pd.Timestamp) -> int:
+    if batch_df["LastTimestamp"].isna().any():
+        return INITIAL_PAST_DAYS
+    oldest_last = pd.to_datetime(batch_df["LastTimestamp"], utc=True).min()
+    hours_behind = (now_utc - oldest_last).total_seconds() / 3600.0
+    return 0 if hours_behind <= 18 else INITIAL_PAST_DAYS
+
+
+def _fetch_batch(batch_df: pd.DataFrame, logger) -> List[pd.DataFrame]:
+    now_utc = pd.Timestamp.now(tz="UTC").floor("h")
+    past_days = _resolve_past_days(batch_df, now_utc)
+
+    params = {
+        "latitude": ",".join(batch_df["Latitude"].astype(str)),
+        "longitude": ",".join(batch_df["Longitude"].astype(str)),
+        "hourly": ",".join(HOURLY_VARIABLES),
+        "past_days": past_days,
+        "forecast_days": 1,
+        "timezone": "UTC",
+    }
+
+    for attempt in range(1, 4):
+        resp = requests.get(OPENMETEO_URL, params=params, timeout=30)
+        if resp.status_code == 429:
+            wait_s = 25 * attempt
+            logger.warning("Open-Meteo rate limit (429); sleeping %ds", wait_s)
+            sleep(wait_s)
+            continue
+        resp.raise_for_status()
+        break
+    else:
+        resp.raise_for_status()
+
+    payload = resp.json()
+    if isinstance(payload, dict):
+        payload = [payload]
+
+    frames: List[pd.DataFrame] = []
+
+    for (_, row), item in zip(batch_df.iterrows(), payload):
+        hourly = item.get("hourly", {})
+        if not hourly or "time" not in hourly:
+            continue
+
+        point_df = pd.DataFrame(hourly)
+        point_df["time_dt"] = pd.to_datetime(point_df["time"], utc=True)
+        point_df = point_df[point_df["time_dt"] <= now_utc]
+
+        if pd.notna(row["LastTimestamp"]):
+            last_dt = pd.to_datetime(row["LastTimestamp"], utc=True)
+            point_df = point_df[point_df["time_dt"] > last_dt]
+
+        if point_df.empty:
+            continue
+
+        point_df = point_df.drop(columns=["time_dt"])
+        point_df.insert(0, "PointKey", int(row["PointKey"]))
+        point_df.insert(1, "Longitude", float(row["Longitude"]))
+        point_df.insert(2, "Latitude", float(row["Latitude"]))
+        point_df.insert(3, "IsLand", bool(row["IsLand"]))
+        frames.append(point_df)
+
+    return frames
+
+
+def run_cycle(state_df: pd.DataFrame, logger) -> pd.DataFrame:
+    logger.info("Starting Open-Meteo ingestion cycle for %d points", len(state_df))
+
+    for start_idx in range(0, len(state_df), BATCH_SIZE):
+        batch_df = state_df.iloc[start_idx : start_idx + BATCH_SIZE]
+        try:
+            frames = _fetch_batch(batch_df, logger)
+        except Exception:
+            logger.exception("Failed to fetch batch starting at index %d", start_idx)
+            sleep(3.0)
+            continue
+
+        if frames:
+            combined_df = pd.concat(frames, ignore_index=True)
+            published_path = _write_batch_atomic(combined_df, FILES_OUTPUT_DIR)
+
+            max_times = combined_df.groupby("PointKey")["time"].max()
+            for point_key, max_time in max_times.items():
+                state_df.loc[state_df["PointKey"] == point_key, "LastTimestamp"] = max_time
+
+            write_csv_safely(df=state_df, target_path=STATE_CSV, logger=logger)
+            logger.info(
+                "Published %d rows (batch %d-%d) to %s",
+                len(combined_df),
+                start_idx,
+                start_idx + len(batch_df) - 1,
+                published_path,
+            )
+
+        sleep(2.5)
+
+    logger.info("Finished Open-Meteo ingestion cycle")
+    return state_df
+
+
+def main() -> None:
+    logger = build_logger(name="openmeteo_ingestion", log_path=APP_LOG_PATH, verbose=False)
+    state_df = _load_or_init_state(logger)
+
+    while True:
+        cycle_start = monotonic()
+        state_df = run_cycle(state_df, logger)
+        elapsed = monotonic() - cycle_start
+        sleep_time = max(0.0, POLL_INTERVAL_SECONDS - elapsed)
+        logger.info("Sleeping %.1fs until next cycle", sleep_time)
+        sleep(sleep_time)
+
+
+if __name__ == "__main__":
+    main()

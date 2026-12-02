@@ -2,6 +2,7 @@ include:
   - hadoop/compose.yaml
   - nifi/compose.yaml
   - openaq/docker-compose.yml
+  - openmeteo/docker-compose.yml
 
 networks:
   default:
