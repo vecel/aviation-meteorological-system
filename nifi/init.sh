@@ -10,9 +10,6 @@ HADOOP_LIBS_NAR=$NAR_EXTENSIONS_DIR/nifi-hadoop-libraries-nar-$NIFI_VERSION.nar
 HADOOP_NAR=$NAR_EXTENSIONS_DIR/nifi-hadoop-nar-$NIFI_VERSION.nar
 PARQUET_NAR=$NAR_EXTENSIONS_DIR/nifi-parquet-nar-$NIFI_VERSION.nar
 
-TRINO_VERSION=351
-TRINO_JAR=$DRIVERS_DIR/trino-jdbc-$TRINO_VERSION.jar
-
 echo "Initializing NiFi environment"
 
 if [ -f "$HADOOP_LIBS_NAR" ] && [ -f "$HADOOP_NAR" ] && [ -f "$PARQUET_NAR" ]; then
@@ -29,18 +26,6 @@ else
     mv "$PARQUET_NAR.tmp" "$PARQUET_NAR"
 
     echo "NiFi NAR extensions downloaded successfully"
-fi
-
-if [ -f "$TRINO_JAR" ]; then
-    echo "Trino JDBC driver version $TRINO_VERSION exists at $TRINO_JAR."
-else 
-    echo "Downloading Trino JDBC driver version $TRINO_VERSION to $TRINO_JAR"
-
-    mkdir -p "$DRIVERS_DIR"
-    curl -fsSL -o "$TRINO_JAR.tmp" "https://repo1.maven.org/maven2/io/trino/trino-jdbc/$TRINO_VERSION/trino-jdbc-$TRINO_VERSION.jar"
-    mv "$TRINO_JAR.tmp" "$TRINO_JAR"
-
-    echo "Trino JDBC driver downloaded successfully"
 fi
 
 HADOOP_CONF=/opt/nifi/nifi-current/conf/hadoop
