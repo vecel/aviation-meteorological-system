@@ -1,6 +1,6 @@
 # Setup
 
-## NiFi
+## NiFi {#nifi-setup}
 Navigate to nifi directory and create credentials to log in to the NiFi service.
 
 ```bash
@@ -40,15 +40,41 @@ touch secrets/openaq_api_key.txt
 
 
 ### OpenSky secrets
-Create an account at [OpenSky](https://opensky-network.org/) and request credentials for API client. You will be given a JSON file with your ID and a secret.
+1. Create an account at [OpenSky](https://opensky-network.org/) and request credentials for API client. You will be given a JSON file with your ID and a secret.
+2. Add the following files to the secrets directory. Paste your ID and secret into those files respectively.
 
 ```bash
 touch opensky_client_id.txt opensky_client_secret.txt
 ```
-
-Add the following files to the secrets directory. Paste your ID and secret into those files respectively.
+3. Paste your client ID and secret into these files respectively.
 
 Navigate back to the root directory.
 ```bash
 cd ..
 ```
+
+## Startup
+Start environment from the project's root.
+```bash
+docker compose up -d
+```
+
+You should see service containers, their volumes, and network created. Verify all containers are UP.
+```bash
+docker ps -a
+```
+
+In the STATUS column you should see UP entries only. If any container exited, investigate its logs for troubleshooting.
+```bash
+docker logs [NAME]
+```
+
+### NiFi
+NiFi flows are not created automatically and must be imported after first startup.
+
+1. Navigate to `https://localhost:8443/nifi` in your web browser. You should see NiFi's login screen.
+2. Log in with credentials created in [NiFi setup](#nifi-setup).
+3. Create a Process Group for each flow definition from `nifi/flows/` directory.
+4. Start processors in every group.
+
+<!-- I did not verify it, but maybe you will have to configure ParameterProviders (enable and fetch) and then inherit secret ParameterContexts in contexts imported with flow definition. -->
