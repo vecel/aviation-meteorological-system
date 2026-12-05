@@ -1,6 +1,6 @@
 # Setup
 
-## NiFi {#nifi-setup}
+## NiFi 
 Navigate to nifi directory and create credentials to log in to the NiFi service.
 
 ```bash
@@ -73,7 +73,7 @@ docker logs [NAME]
 NiFi flows are not created automatically and must be imported after first startup.
 
 1. Navigate to `https://localhost:8443/nifi` in your web browser. You should see NiFi's login screen.
-2. Log in with credentials created in [NiFi setup](#nifi-setup).
+2. Log in with credentials created in [NiFi setup](#nifi).
 3. Create a Process Group for each flow definition from `nifi/flows/` directory.
 4. Start processors in every group.
 
