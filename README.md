@@ -32,7 +32,9 @@ cd secrets
 1. Create an account at [OpenAQ](https://openaq.org/) and copy your API key from account settings.
 2. Create the secret file in the `secrets/` directory:
 
-`touch secrets/openaq_api_key.txt`
+```bash
+touch secrets/openaq_api_key.txt
+```
 
 3. Paste your API key into `secrets/openaq_api_key.txt` (no spaces or extra lines).
 
