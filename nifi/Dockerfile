@@ -1,4 +1,3 @@
-# syntax=docker/dockerfile:1-labs
 ARG NIFI_VERSION=2.12.0
 FROM apache/nifi:${NIFI_VERSION}
 ARG NIFI_VERSION
