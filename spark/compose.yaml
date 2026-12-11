@@ -1,0 +1,8 @@
+services:
+  spark:
+    image: spark
+    build: .
+    container_name: spark
+    command: sleep infinity
+    volumes:
+      - ./jobs:/opt/spark/jobs:ro
