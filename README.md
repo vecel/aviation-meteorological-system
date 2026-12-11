@@ -33,7 +33,7 @@ cd secrets
 2. Create the secret file in the `secrets/` directory:
 
 ```bash
-touch secrets/openaq_api_key.txt
+touch openaq_api_key.txt
 ```
 
 3. Paste your API key into `secrets/openaq_api_key.txt` (no spaces or extra lines).
