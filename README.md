@@ -75,6 +75,17 @@ NiFi flows are not created automatically and must be imported after first startu
 1. Navigate to `https://localhost:8443/nifi` in your web browser. You should see NiFi's login screen.
 2. Log in with credentials created in [NiFi setup](#nifi).
 3. Create a Process Group for each flow definition from `nifi/flows/` directory.
+
+#### OpenSky REST API process group
+1. Go to Controller Settings -> Parameter Providers and fetch parameters for OpenSky Secrets Provider. Create new Parameter Context with name OpenSky Secrets. Set `client_secret` as sensitive property and `client_id` as non-sensitive.
+2. Navigate to Parameter Contexts -> OpenSky REST API Parameters -> Inheritance and drag newly created OpenSky Secrets context to the Selected Parameter Contexts.
+3. Enable all services in the process group.
 4. Start processors in every group.
+
+> #### Troubleshooting
+> In case of troubles with OpenSky Secrets Provider go to its configuration and set:
+> 
+> 1. Parameter Group Directories: /run/secrets/opensky
+> 2. Parameter Value Encoding: Plain text
 
 <!-- I did not verify it, but maybe you will have to configure ParameterProviders (enable and fetch) and then inherit secret ParameterContexts in contexts imported with flow definition. -->
