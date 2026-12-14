@@ -1,0 +1,10 @@
+{
+  "grid_version": "v1",
+  "grid_path": "grid_points.csv",
+  "crs": "EPSG:4326",
+  "lat_min": 35.0,
+  "lat_max": 65.0,
+  "lon_min": -10.0,
+  "lon_max": 30.0,
+  "step_deg": 0.1
+}
