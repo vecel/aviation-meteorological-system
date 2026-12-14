@@ -32,4 +32,8 @@ hdfs dfs -mkdir -p /clean
 hdfs dfs -chgrp -R clean /clean
 hdfs dfs -chmod -R 775 /clean
 
+hdfs dfs -mkdir -p /errors
+hdfs dfs -chgrp -R clean /errors
+hdfs dfs -chmod -R 775 /errors
+
 wait "$ID"
