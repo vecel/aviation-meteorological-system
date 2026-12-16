@@ -79,15 +79,20 @@ def _resolve_start_datetime(last_measurement: pd.Timestamp, default_start: datet
 
 
 
-def _write_batch_atomic(df: pd.DataFrame, output_dir: Path) -> Path:
+def _write_batch_atomic(df: pd.DataFrame, output_dir: Path, prefix : str = '') -> Path:
     """Write a DataFrame to CSV using a hidden temp file and atomic rename.
 
-    Writing to a dot-prefixed temporary file before renaming prevents another thread
-    or worker from reading a partially written CSV file.
+    Ensures the destination directory exists, writes the DataFrame without index
+    to a dot-prefixed temporary file (`<output_dir>/.<name>.csv`), and atomically
+    replaces the final CSV file. Writing to a hidden temporary file before renaming
+    prevents another thread or worker from reading a partially written file.
 
     Args:
         df: Measurement batch ready for export.
-        output_dir: Destination directory for output CSV files.
+        output_dir: Destination directory for output CSV files. Created if it
+            does not already exist.
+        prefix: Optional filename prefix prepended with an underscore
+            (`{prefix}_{timestamp}_{uuid}.csv`) when non-empty. Defaults to ''.
 
     Returns:
         Path: Final path of the published CSV file.
@@ -96,6 +101,9 @@ def _write_batch_atomic(df: pd.DataFrame, output_dir: Path) -> Path:
     timestamp_str = datetime.now(timezone.utc).strftime("%Y-%m-%d_%H-%M-%S")
     unique_suffix = uuid4().hex[:8]
     final_name = f"{timestamp_str}_{unique_suffix}.csv"
+    if prefix:
+        final_name = f'{prefix}_{final_name}'
+
     temp_path = output_dir / f".{final_name}"
     final_path = output_dir / final_name
 
@@ -207,7 +215,8 @@ def run_ingestions(logger, state: IngestionState) -> None:
                 ]
 
                 try:
-                    published_path = _write_batch_atomic(results, FILES_OUTPUT_DIR)
+                    published_path = _write_batch_atomic(results, FILES_OUTPUT_DIR, prefix=sensor_col)
+                    
                 except Exception:
                     logger.exception(
                         "Failed to write output CSV for location=%s sensor_id=%d",
