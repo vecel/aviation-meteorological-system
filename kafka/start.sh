@@ -7,10 +7,10 @@ KAFKA_API_CHECK="/opt/kafka/bin/kafka-broker-api-versions.sh"
 
 rm -f "$READY_FILE"
 
-if [[ ! -x "$KAFKA_RUN" ]]; then
-  echo "ERROR: official Kafka startup script not found: $KAFKA_RUN" >&2
+[[ -x "$KAFKA_RUN" ]] || {
+  echo "ERROR: official Kafka startup script not found or not executable: $KAFKA_RUN" >&2
   exit 1
-fi
+}
 
 # Keep the official Apache image startup flow (configuration + KRaft storage formatting).
 "$KAFKA_RUN" &
