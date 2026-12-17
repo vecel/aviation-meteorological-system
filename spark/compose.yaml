@@ -1,8 +1,13 @@
 services:
   spark:
     image: spark
-    build: .
+    build: 
+      context: .
+      additional_contexts:
+        common: ../common
     container_name: spark
+    environment:
+      PYSPARK_PYTHON: /opt/env/.venv/bin/python3
     command: sleep infinity
     volumes:
       - ./jobs:/opt/spark/jobs:ro
