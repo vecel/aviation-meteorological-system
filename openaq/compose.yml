@@ -20,9 +20,30 @@ services:
       - openaq_data:/app/data
       - openaq_logs:/app/logs
 
+  openaq_kafka_uploader:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: openaq_kafka_uploader
+    restart: unless-stopped
+    command: ["python", "upload_kafka.py"]
+    environment:
+      FILES_OUTPUT_DIR: "/app/data/output"
+      KAFKA_BOOTSTRAP_SERVERS: "kafka:9092"
+      KAFKA_TOPIC: "openaq-raw"
+      UPLOAD_POLL_INTERVAL: "1"
+      KAFKA_RETRY_INTERVAL: "5"
+      KAFKA_ACK_TIMEOUT: "60"
+    volumes:
+      - openaq_data:/app/data
+      - openaq_logs:/app/logs
+
+
 secrets:
   openaq_api_key:
     file: ../secrets/openaq_api_key.txt
+
+
 
 volumes:
   openaq_data:
