@@ -46,10 +46,10 @@ for ((attempt = 1; attempt <= 60; attempt++)); do
   sleep 2
 done
 
-if [[ "$ready" != true ]]; then
+[[ "$ready" == true ]] || {
   echo "ERROR: Kafka did not become ready at localhost:9092 within 120 seconds." >&2
   exit 1
-fi
+}
 
 # Create/update topics before marking the service healthy.
 BOOTSTRAP_SERVER="localhost:9092" \
