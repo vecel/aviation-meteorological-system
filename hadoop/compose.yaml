@@ -1,6 +1,9 @@
 x-hadoop: &hadoop_common
   image: hadoop
-  build: .
+  build:
+    context: .
+    additional_contexts:
+      geo_grid: ../common/geo_grid
   env_file: ./config
 
 services:
@@ -11,7 +14,7 @@ services:
     command: ["/opt/hadoop/init-hdfs.sh", "namenode"]
     ports:
       - "9870:9870"
-    environment: 
+    environment:
       ENSURE_NAMENODE_DIR: /hadoop/dfs/name
     volumes:
       - namenode_data:/hadoop/dfs
@@ -20,6 +23,9 @@ services:
     <<: *hadoop_common
     container_name: datanode_1
     hostname: datanode1
+    networks:
+      default:
+        aliases: [datanode1]
     command: ["hdfs", "datanode"]
     depends_on: [namenode]
     volumes:
@@ -29,6 +35,9 @@ services:
     <<: *hadoop_common
     container_name: datanode_2
     hostname: datanode2
+    networks:
+      default:
+        aliases: [datanode2]
     command: ["hdfs", "datanode"]
     depends_on: [namenode]
     volumes:
@@ -47,7 +56,7 @@ services:
       - resourcemanager
 
 volumes:
-  namenode_data: 
+  namenode_data:
     name: bigdata_namenode
   datanode1_data:
     name: bigdata_datanode_1
