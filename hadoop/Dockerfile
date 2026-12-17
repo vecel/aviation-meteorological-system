@@ -21,6 +21,6 @@ RUN mkdir -p /hadoop/dfs && chown -R hadoop:hadoop /hadoop/dfs
 
 COPY --from=grid_build --chown=hadoop:hadoop /seed/grid_points.csv /seed/hdfs-path /opt/hadoop/reference/
 COPY init-hdfs.sh /opt/hadoop/init-hdfs.sh
-RUN chmod +x /opt/hadoop/init-hdfs.sh
+RUN sed -i 's/\r$//' /opt/hadoop/init-hdfs.sh && chmod +x /opt/hadoop/init-hdfs.sh
 
 USER hadoop
