@@ -1,26 +1,27 @@
 """Match positions to the grid CSV using geodesic distance on WGS 84."""
 
 import json
+import os
 from functools import lru_cache
+from io import TextIOWrapper
 from pathlib import Path
+from urllib.parse import quote, urlencode
+from urllib.request import urlopen
 
 import numpy as np
 from pyproj import Geod
 
-CONFIG = Path(__file__).with_name("grid_config.json")
+GRID_URL = "http://namenode:9870/webhdfs/v1/reference/geo_grid/v1/grid_points.csv?op=OPEN"
 GEOD = Geod(ellps="WGS84")
 
 
-def _load_axes(config_path):
+@lru_cache(maxsize=1)
+def _load_axes():
     """Read the CSV once. Validate the layout used to calculate grid IDs."""
-    with config_path.open(encoding="utf-8") as file:
-        config = json.load(file)
+    grid_path = GRID_URL
+    stream = TextIOWrapper(urlopen(grid_path, timeout=30), encoding="utf-8-sig")
 
-    if config["crs"] != "EPSG:4326":
-        raise ValueError("nearest_grid_points expects EPSG:4326 coordinates.")
-
-    grid_path = config_path.parent / config["grid_path"]
-    with grid_path.open(encoding="utf-8-sig") as file:
+    with stream as file:
         if file.readline().strip() != "grid_id,latitude,longitude":
             raise ValueError(f"{grid_path}: expected grid_id,latitude,longitude.")
         points = np.loadtxt(file, delimiter=",", ndmin=2)
@@ -55,13 +56,10 @@ def _load_axes(config_path):
     return latitudes, longitudes
 
 
-LAT, LON = _load_axes(CONFIG)
-SIZE = len(LAT) * len(LON)
-
-
 def _distance_m(lat, lon, nodes):
     """Return distances in metres. Internal node 0 corresponds to CSV grid_id 1."""
-    rows, cols = np.divmod(nodes, len(LON))
+    lat_axis, lon_axis = _load_axes()
+    rows, cols = np.divmod(nodes, len(lon_axis))
     lon = np.broadcast_to(lon, nodes.shape)
     lat = np.broadcast_to(lat, nodes.shape)
 
@@ -69,8 +67,8 @@ def _distance_m(lat, lon, nodes):
     _, _, meters = GEOD.inv(
         lon.ravel(),
         lat.ravel(),
-        LON[cols].ravel(),
-        LAT[rows].ravel(),
+        lon_axis[cols].ravel(),
+        lat_axis[rows].ravel(),
     )
     return np.asarray(meters).reshape(nodes.shape)
 
@@ -84,16 +82,15 @@ def _position(values, axis):
 
 def _nearest_one(lat, lon):
     """Check up to six local nodes per position without building a spatial index."""
-    # The two bracketing meridians contain the closest longitude in each row.
-    # A row 1.5 latitude steps away is already farther than a rounded node
-    # (reachable in at most half a step on each axis).
-    row = np.rint(_position(lat, LAT)).astype(int)
-    rows = np.clip(row[:, None] + [-1, 0, 1], 0, len(LAT) - 1)
+    lat_axis, lon_axis = _load_axes()
 
-    left = np.floor(_position(lon, LON)).astype(int)
-    cols = np.clip(left[:, None] + [0, 1], 0, len(LON) - 1)
+    row = np.rint(_position(lat, lat_axis)).astype(int)
+    rows = np.clip(row[:, None] + [-1, 0, 1], 0, len(lat_axis) - 1)
 
-    nodes = (rows[:, :, None] * len(LON) + cols[:, None, :]).reshape(-1, 6)
+    left = np.floor(_position(lon, lon_axis)).astype(int)
+    cols = np.clip(left[:, None] + [0, 1], 0, len(lon_axis) - 1)
+
+    nodes = (rows[:, :, None] * len(lon_axis) + cols[:, None, :]).reshape(-1, 6)
     meters = _distance_m(lat[:, None], lon[:, None], nodes)
 
     # Candidates are in ascending ID order. Keep the first on numerical ties.
@@ -118,8 +115,9 @@ def _index():
     """Build the candidate index on first use and reuse it across batches."""
     from scipy.spatial import cKDTree
 
-    lat = np.repeat(LAT, len(LON))
-    lon = np.tile(LON, len(LAT))
+    lat_axis, lon_axis = _load_axes()
+    lat = np.repeat(lat_axis, len(lon_axis))
+    lon = np.tile(lon_axis, len(lat_axis))
     return cKDTree(_unit_xyz(lat, lon))
 
 
@@ -131,8 +129,7 @@ def _nearest_k(lat, lon, k):
     chord = tree.query(xyz, k=[k])[0][:, 0]
     angle = 2 * np.arcsin(np.clip(chord / 2, 0, 1))
 
-    # For spherical angle t, WGS 84 distance lies between (b²/a)*t
-    # and (a²/b)*t. Their ratio bounds the search radius for an exact top k.
+    # WGS 84 bounds for the same spherical angle give a safe candidate radius.
     max_angle = np.minimum(np.pi, angle * (GEOD.a / GEOD.b) ** 3)
     radius = 2 * np.sin(max_angle / 2) + 1e-12
     candidates = tree.query_ball_point(xyz, radius)
@@ -177,9 +174,11 @@ def nearest_grid_points(
     if lat.shape != lon.shape or lat.ndim > 1:
         raise ValueError("Pass two scalars or two equal-length 1-D arrays.")
 
+    lat_axis, lon_axis = _load_axes()
+    size = len(lat_axis) * len(lon_axis)
     integer_k = isinstance(k, (int, np.integer)) and not isinstance(k, (bool, np.bool_))
-    if not integer_k or not 1 <= k <= SIZE:
-        raise ValueError(f"k must be an integer from 1 to {SIZE}.")
+    if not integer_k or not 1 <= k <= size:
+        raise ValueError(f"k must be an integer from 1 to {size}.")
 
     if max_distance_km is not None and not (
         np.isfinite(max_distance_km) and max_distance_km >= 0
@@ -190,13 +189,17 @@ def nearest_grid_points(
     lat, lon = lat.ravel(), lon.ravel()
 
     valid = np.flatnonzero(
-        (LAT[0] <= lat) & (lat <= LAT[-1])
-        & (LON[0] <= lon) & (lon <= LON[-1])
+        (lat_axis[0] <= lat) & (lat <= lat_axis[-1])
+        & (lon_axis[0] <= lon) & (lon <= lon_axis[-1])
     )
 
     ids = np.full((len(lat), k), -1, dtype=np.int64)
     km = np.full((len(lat), k), np.nan)
-    regional = LAT[0] > -90 and LAT[-1] < 90 and LON[-1] - LON[0] < 180
+    regional = (
+        lat_axis[0] > -90
+        and lat_axis[-1] < 90
+        and lon_axis[-1] - lon_axis[0] < 180
+    )
 
     # Limit temporary candidate arrays when processing whole flight tracks.
     block_size = max(1, min(16384, 100000 // k))

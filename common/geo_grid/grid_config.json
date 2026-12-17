@@ -6,5 +6,6 @@
   "lat_max": 65.0,
   "lon_min": -10.0,
   "lon_max": 30.0,
-  "step_deg": 0.1
+  "step_deg": 0.1,
+  "hdfs_path": "/reference/geo_grid/v1/grid_points.csv"
 }
