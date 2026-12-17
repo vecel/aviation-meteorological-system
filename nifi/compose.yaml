@@ -51,7 +51,3 @@ volumes:
     name: bigdata_nifi_state 
   nifi_drivers:
     name: bigdata_nifi_drivers
-
-networks:
-  bigdata:
-    external: true
