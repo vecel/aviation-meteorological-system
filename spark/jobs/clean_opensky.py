@@ -44,32 +44,19 @@ def process_directory(directory):
         .drop("sensors")
         .fillna("Unknown", subset=["origin_country", "callsign", "squawk"])
         .fillna(0, subset="category")
-        .filter("time_position <= last_contact")
+        .filter((f.col("time_position").isNotNull()) &
+                (f.col("last_contact").isNotNull()) &
+                (f.col("time_position") <= f.col("last_contact"))
+        )
         .withColumns({
-            "velocity":
-                f.when(
-                    f.col("on_ground"), f.coalesce(f.col("velocity"), f.lit(0.0))
-                ).otherwise(f.col("velocity")),
-            "vertical_rate":
-                f.when(
-                    f.col("on_ground"), f.coalesce(f.col("vertical_rate"), f.lit(0.0))
-                ).otherwise(f.col("vertical_rate")),
-            "geo_altitude":
-                f.when(
-                    f.col("on_ground"), f.coalesce(f.col("geo_altitude"), f.lit(0.0))
-                ).otherwise(f.col("geo_altitude")),
-            "is_baro_altitude_missing":
-                f.when(
-                    f.col("baro_altitude").isNull(), f.lit(True)
-                ).otherwise(f.lit(False)),
-            "is_geo_altitude_missing":
-                f.when(
-                    f.col("geo_altitude").isNull(), f.lit(True)
-                ).otherwise(f.lit(False)),
-            "is_vertical_rate_missing":
-                f.when(
-                    f.col("vertical_rate").isNull(), f.lit(True)
-                ).otherwise(f.lit(False))
+            name: f.when(
+                    f.col("on_ground"), f.coalesce(f.col(name), f.lit(0.0))
+                ).otherwise(f.col(name))
+            for name in ["velocity", "vertical_rate", "geo_altitude"]
+        })
+        .withColumns({
+            f"is_{name}_missing": f.col(name).isNull()
+            for name in ["baro_altitude", "geo_altitude", "vertical_rate"]
         })
         .fillna(0.0, subset=["baro_altitude", "geo_altitude", "vertical_rate"])
     )
@@ -80,9 +67,8 @@ def process_directory(directory):
     clean = df.filter(~null_rows)
     output_name = Path(directory).getName() + ".parquet"
 
-    clean.write.parquet(f"/clean/opensky/states/{output_name}")
-    errors.write.parquet(f"/errors/opensky/states/{output_name}")
-
+    clean.write.parquet(f"/clean/opensky/states/{output_name}", mode="overwrite")
+    errors.write.parquet(f"/errors/opensky/states/{output_name}", mode="overwrite")
 
 for status in fs.listStatus(raw_path):
     if status.isDirectory():
