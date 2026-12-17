@@ -20,7 +20,7 @@ trim() {
 }
 
 [[ -x "$KAFKA_TOPICS" && -x "$KAFKA_CONFIGS" ]] || {
-  echo "ERROR: Kafka CLI tools not found under /opt/kafka/bin" >&2
+  echo "ERROR: Kafka CLI tools not found or not executable under /opt/kafka/bin" >&2
   exit 1
 }
 
@@ -34,10 +34,10 @@ for ((attempt = 1; attempt <= 60; attempt++)); do
   sleep 2
 done
 
-if [[ "$ready" != true ]]; then
+[[ "$ready" == true ]] || {
   echo "ERROR: Kafka did not become available at $BOOTSTRAP_SERVER" >&2
   exit 1
-fi
+}
 
 processed=0
 while IFS= read -r line || [[ -n "$line" ]]; do
@@ -100,9 +100,9 @@ while IFS= read -r line || [[ -n "$line" ]]; do
   processed=$((processed + 1))
 done < "$TOPICS_FILE"
 
-if (( processed == 0 )); then
+[[ "$processed" -gt 0 ]] || {
   echo "ERROR: no topic definitions found in $TOPICS_FILE" >&2
   exit 1
-fi
+}
 
 echo "Kafka topic initialization completed ($processed topic definitions)."
