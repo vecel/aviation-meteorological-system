@@ -42,7 +42,7 @@ LONGITUDE_LIMITS: Tuple[float, float] = _parse_limits(
     pair_env_var="LONGITUDE_LIMITS",
     min_env_var="LONGITUDE_MIN",
     max_env_var="LONGITUDE_MAX",
-    default_limits=(-9.5, 30.0),
+    default_limits=(-10.0, 30.0),
 )
 
 LAND_GRID_STEP: float = float(os.getenv("LAND_GRID_STEP", "1.3"))

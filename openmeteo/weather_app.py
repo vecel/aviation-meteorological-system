@@ -65,7 +65,7 @@ def _build_adaptive_grid(logger) -> pd.DataFrame:
     lat_min, lat_max = LATITUDE_LIMITS
     lon_min, lon_max = LONGITUDE_LIMITS
 
-    # 1. Gsta siatka dla ldu (z wyczeniem Afryki Pónocnej)
+    # 1. Gęsta siatka dla ldu (z wyczeniem Afryki Pónocnej)
     land_lats = np.arange(lat_min, lat_max + LAND_GRID_STEP / 2, LAND_GRID_STEP)
     land_lons = np.arange(lon_min, lon_max + LAND_GRID_STEP / 2, LAND_GRID_STEP)
     la_grid, lo_grid = np.meshgrid(land_lats, land_lons, indexing="ij")
@@ -125,6 +125,29 @@ def _resolve_past_days(batch_df: pd.DataFrame, now_utc: pd.Timestamp) -> int:
     hours_behind = (now_utc - oldest_last).total_seconds() / 3600.0
     return 0 if hours_behind <= 18 else INITIAL_PAST_DAYS
 
+REQUEST_ATTEMPTS = 3
+
+def _get_with_retries(params: dict, logger) -> requests.Response:
+    """GET with retries for 429, 5xx and network errors."""
+    for attempt in range(1, REQUEST_ATTEMPTS + 1):
+        try:
+            resp = requests.get(OPENMETEO_URL, params=params, timeout=30)
+        except (requests.ConnectionError, requests.Timeout) as exc:
+            reason, wait_s = repr(exc), 5 * 2 ** (attempt - 1)
+        else:
+            if resp.status_code == 429:
+                reason, wait_s = "rate limit (429)", 25 * attempt
+            elif resp.status_code >= 500:
+                reason, wait_s = f"server error ({resp.status_code})", 5 * 2 ** (attempt - 1)
+            else:
+                resp.raise_for_status()
+                return resp
+
+        if attempt == REQUEST_ATTEMPTS:
+            raise RuntimeError(f"Open-Meteo failed after {attempt} attempts: {reason}")
+
+        logger.warning("Open-Meteo %s; retry %d/%d in %ds", reason, attempt, REQUEST_ATTEMPTS - 1, wait_s)
+        sleep(wait_s)
 
 def _fetch_batch(batch_df: pd.DataFrame, logger) -> List[pd.DataFrame]:
     now_utc = pd.Timestamp.now(tz="UTC").floor("h")
@@ -139,21 +162,16 @@ def _fetch_batch(batch_df: pd.DataFrame, logger) -> List[pd.DataFrame]:
         "timezone": "UTC",
     }
 
-    for attempt in range(1, 4):
-        resp = requests.get(OPENMETEO_URL, params=params, timeout=30)
-        if resp.status_code == 429:
-            wait_s = 25 * attempt
-            logger.warning("Open-Meteo rate limit (429); sleeping %ds", wait_s)
-            sleep(wait_s)
-            continue
-        resp.raise_for_status()
-        break
-    else:
-        resp.raise_for_status()
-
-    payload = resp.json()
+    payload = _get_with_retries(params, logger).json()
     if isinstance(payload, dict):
         payload = [payload]
+
+    if len(payload) != len(batch_df):
+        logger.warning(
+            "Open-Meteo returned %d locations for %d requested points; skipping batch",
+            len(payload), len(batch_df),
+        )
+        return []
 
     frames: List[pd.DataFrame] = []
 
@@ -182,37 +200,48 @@ def _fetch_batch(batch_df: pd.DataFrame, logger) -> List[pd.DataFrame]:
 
     return frames
 
+STATE_SAVE_EVERY = 10
 
 def run_cycle(state_df: pd.DataFrame, logger) -> pd.DataFrame:
     logger.info("Starting Open-Meteo ingestion cycle for %d points", len(state_df))
+    unsaved = 0
 
-    for start_idx in range(0, len(state_df), BATCH_SIZE):
-        batch_df = state_df.iloc[start_idx : start_idx + BATCH_SIZE]
-        try:
-            frames = _fetch_batch(batch_df, logger)
-        except Exception:
-            logger.exception("Failed to fetch batch starting at index %d", start_idx)
-            sleep(3.0)
-            continue
+    try:
+        for start_idx in range(0, len(state_df), BATCH_SIZE):
+            batch_df = state_df.iloc[start_idx : start_idx + BATCH_SIZE]
+            try:
+                frames = _fetch_batch(batch_df, logger)
+            except Exception:
+                logger.exception("Failed to fetch batch starting at index %d", start_idx)
+                sleep(3.0)
+                continue
 
-        if frames:
-            combined_df = pd.concat(frames, ignore_index=True)
-            published_path = _write_batch_atomic(combined_df, FILES_OUTPUT_DIR)
+            if frames:
+                combined_df = pd.concat(frames, ignore_index=True)
+                published_path = _write_batch_atomic(combined_df, FILES_OUTPUT_DIR)
 
-            max_times = combined_df.groupby("PointKey")["time"].max()
-            for point_key, max_time in max_times.items():
-                state_df.loc[state_df["PointKey"] == point_key, "LastTimestamp"] = max_time
+                max_times = combined_df.groupby("PointKey")["time"].max()
+                mask = state_df["PointKey"].isin(max_times.index)
+                state_df.loc[mask, "LastTimestamp"] = state_df.loc[mask, "PointKey"].map(max_times)
 
+                unsaved += 1
+                if unsaved >= STATE_SAVE_EVERY:
+                    write_csv_safely(df=state_df, target_path=STATE_CSV, logger=logger)
+                    unsaved = 0
+                logger.info(
+                    "Published %d rows (batch %d-%d) to %s",
+                    len(combined_df),
+                    start_idx,
+                    start_idx + len(batch_df) - 1,
+                    published_path,
+                )
+
+            sleep(2.5)
+
+    finally:
+        if unsaved:
             write_csv_safely(df=state_df, target_path=STATE_CSV, logger=logger)
-            logger.info(
-                "Published %d rows (batch %d-%d) to %s",
-                len(combined_df),
-                start_idx,
-                start_idx + len(batch_df) - 1,
-                published_path,
-            )
 
-        sleep(2.5)
 
     logger.info("Finished Open-Meteo ingestion cycle")
     return state_df
