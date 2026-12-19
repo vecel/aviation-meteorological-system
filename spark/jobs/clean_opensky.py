@@ -39,8 +39,8 @@ schema = """
 def process_directory(directory):
     df = (
         spark.read.csv(directory, schema=schema, header=True)
-        .dropDuplicates(subset=["timestamp", "icao24"])
         .dropna(subset=["timestamp", "icao24"])
+        .dropDuplicates(subset=["timestamp", "icao24"])
         .drop("sensors")
         .fillna("Unknown", subset=["origin_country", "callsign", "squawk"])
         .fillna(0, subset="category")
