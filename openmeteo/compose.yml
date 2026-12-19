@@ -24,4 +24,5 @@ services:
 
 volumes:
   openmeteo_data:
+    name: openmeteo-data
   openmeteo_logs:
