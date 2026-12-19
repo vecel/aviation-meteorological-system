@@ -6,5 +6,5 @@ COPY core-site.xml hdfs-site.xml /etc/hadoop/conf/
 COPY init.sh /opt/nifi/scripts/init.sh
 
 USER root
-RUN chmod +x /opt/nifi/scripts/init.sh
+RUN sed -i 's/\r$//' /opt/nifi/scripts/init.sh && chmod +x /opt/nifi/scripts/init.sh
 USER nifi

@@ -3,11 +3,11 @@
 set -e
 ID=""
 
-if [ $1 = "namenode" ]; then
+if [ "$1" = "namenode" ]; then
     echo "Configuring node as a NameNode"
     hdfs namenode &
     ID=$!
-elif [ $1 = "datanode" ]; then
+elif [ "$1" = "datanode" ]; then
     echo "Configuring node as a DataNode"
     hdfs datanode
     exit 0
@@ -35,5 +35,18 @@ hdfs dfs -chmod -R 775 /clean
 hdfs dfs -mkdir -p /errors
 hdfs dfs -chgrp -R clean /errors
 hdfs dfs -chmod -R 775 /errors
+
+# Publish the reference grid once per HDFS instance and grid version.
+seed=/opt/hadoop/reference
+grid_path=$(cat "$seed/hdfs-path")
+hdfs dfs -mkdir -p "$(dirname "$grid_path")"
+
+if ! hdfs dfs -test -e "$grid_path"; then
+    # A new NameNode can leave safe mode before its first DataNode registers.
+    until hdfs dfsadmin -report -live | grep -Eq '^Live datanodes \([1-9][0-9]*\)'; do
+        sleep 3
+    done
+    hdfs dfs -put "$seed/grid_points.csv" "$grid_path"
+fi
 
 wait "$ID"

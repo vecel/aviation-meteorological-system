@@ -1,8 +1,9 @@
 include:
   - hadoop/compose.yaml
+  - kafka/compose.yml
   - nifi/compose.yaml
-  - openaq/docker-compose.yml
   - spark/compose.yaml
+  - openaq/compose.yml
 
 networks:
   default:
