@@ -10,5 +10,5 @@ else
 fi
 
 docker exec spark /opt/spark/bin/spark-submit \
-    --py-files /opt/env/geo_grid/generate_grid.py,/opt/env/geo_grid/nearest.py \
+    --py-files /opt/env/geo_grid/nearest.py \
     /opt/spark/jobs/$JOB_NAME
