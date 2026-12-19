@@ -1,5 +1,5 @@
 x-hadoop: &hadoop_common
-  image: hadoop
+  image: local/hadoop:3.5.0
   build:
     context: .
     additional_contexts:
@@ -52,6 +52,7 @@ services:
   nodemanager:
     <<: *hadoop_common
     command: ["yarn", "nodemanager"]
+    container_name: nodemanager
     depends_on:
       - resourcemanager
 

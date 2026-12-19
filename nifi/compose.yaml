@@ -1,7 +1,7 @@
 services:
   nifi: 
     build: .
-    image: nifi
+    image: local/nifi:2.12.0
     container_name: nifi
     ports:
       - "8443:8443"

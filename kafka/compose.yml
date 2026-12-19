@@ -5,6 +5,7 @@ services:
       dockerfile: Dockerfile
     image: local/kafka:4.4.0
     hostname: kafka
+    container_name: kafka
     restart: unless-stopped
     command: ["/bin/bash", "/opt/kafka/start.sh"]
     environment:

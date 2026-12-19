@@ -1,6 +1,6 @@
 services:
   spark:
-    image: spark
+    image: local/spark:3.5.10
     build: 
       context: .
       additional_contexts:
