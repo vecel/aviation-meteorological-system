@@ -2,6 +2,7 @@ include:
   - hadoop/compose.yaml
   - kafka/compose.yml
   - nifi/compose.yaml
+  - spark/compose.yaml
   - openaq/compose.yml
 
 networks:
