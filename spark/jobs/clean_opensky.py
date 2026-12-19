@@ -3,6 +3,8 @@ from functools import reduce
 from pyspark.sql import SparkSession
 from pyspark.sql import functions as f
 
+from nearest import nearest_grid_points
+
 spark = SparkSession.builder.getOrCreate()
 context = spark.sparkContext
 
@@ -35,6 +37,10 @@ schema = """
     category INT
 """
 
+@f.udf()
+def _nearest_grid_point(lat, lon):
+    return nearest_grid_points(lat, lon)
+
 
 def process_directory(directory):
     df = (
@@ -58,6 +64,7 @@ def process_directory(directory):
             f"is_{name}_missing": f.col(name).isNull()
             for name in ["baro_altitude", "geo_altitude", "vertical_rate"]
         })
+        .withColumn("grid_point", _nearest_grid_point(f.col("latitude"), f.col("longitude")))
         .fillna(0.0, subset=["baro_altitude", "geo_altitude", "vertical_rate"])
     )
 
@@ -66,6 +73,9 @@ def process_directory(directory):
     errors = df.filter(null_rows)
     clean = df.filter(~null_rows)
     output_name = Path(directory).getName() + ".parquet"
+
+    # Might be useful to gather few test cases
+    # clean.select(["latitude", "longitude", "grid_point"]).show(10)
 
     clean.write.parquet(f"/clean/opensky/states/{output_name}", mode="overwrite")
     errors.write.parquet(f"/errors/opensky/states/{output_name}", mode="overwrite")
