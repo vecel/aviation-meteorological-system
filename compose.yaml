@@ -4,6 +4,7 @@ include:
   - nifi/compose.yaml
   - spark/compose.yaml
   - openaq/compose.yml
+  - openmeteo/compose.yml
 
 networks:
   default:
