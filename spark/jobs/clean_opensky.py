@@ -1,9 +1,14 @@
 from functools import reduce
-
+from pyspark import StorageLevel
 from pyspark.sql import SparkSession
 from pyspark.sql import functions as f
+from pyspark.sql.types import LongType
+from typing import Iterator, Tuple
 
-from nearest import nearest_grid_points
+import numpy as np
+import pandas as pd
+
+from nearest import GridMatcher, load_grid_axes
 
 spark = SparkSession.builder.getOrCreate()
 context = spark.sparkContext
@@ -13,9 +18,9 @@ hadoop_conf = spark._jsc.hadoopConfiguration()
 fs = jvm.org.apache.hadoop.fs.FileSystem.get(hadoop_conf)
 Path = jvm.org.apache.hadoop.fs.Path
 
-raw_path = Path("/raw/opensky/states")
 
-schema = """
+GRID_K = 1
+SCHEMA = """
     timestamp INT NOT NULL,
     icao24 STRING NOT NULL,
     callsign STRING,
@@ -36,15 +41,54 @@ schema = """
     position_source INT,
     category INT
 """
+RAW_PATH = Path("/raw/opensky/states")
 
-@f.udf()
-def _nearest_grid_point(lat, lon):
-    return nearest_grid_points(lat, lon)
+# ============================================================
+# DRIVER: execute once per Spark application
+# ============================================================
+
+lat_axis, lon_axis = load_grid_axes()
+matcher = GridMatcher(lat_axis, lon_axis)
+matcher.prepare(k=GRID_K)
+grid_matcher_bc = spark.sparkContext.broadcast(matcher)
+
+
+@f.pandas_udf(LongType())
+def _nearest_grid_point(
+    batches: Iterator[Tuple[pd.Series, pd.Series]],
+) -> Iterator[pd.Series]:
+
+    # Obtain the already prepared matcher.
+    # No HDFS requests and no KD-Tree construction here.
+    local_matcher = grid_matcher_bc.value
+
+    # Initialize once per UDF iterator invocation,
+    # then process all Arrow batches.
+    for lat, lon in batches:
+
+        lat_values = pd.to_numeric(
+            lat, errors="coerce"
+        ).to_numpy(dtype=np.float64, na_value=np.nan)
+
+        lon_values = pd.to_numeric(
+            lon, errors="coerce"
+        ).to_numpy(dtype=np.float64, na_value=np.nan)
+
+        ids = local_matcher.k_nearest(
+            lat_values,
+            lon_values,
+            k=GRID_K,
+        )
+
+        yield pd.Series(
+            np.asarray(ids, dtype=np.int64).reshape(-1),
+            index=lat.index,
+        )
 
 
 def process_directory(directory):
     df = (
-        spark.read.csv(directory, schema=schema, header=True)
+        spark.read.csv(directory, schema=SCHEMA, header=True)
         .dropna(subset=["timestamp", "icao24"])
         .dropDuplicates(subset=["timestamp", "icao24"])
         .drop("sensors")
@@ -68,20 +112,31 @@ def process_directory(directory):
         .fillna(0.0, subset=["baro_altitude", "geo_altitude", "vertical_rate"])
     )
 
-    null_rows = reduce(lambda a, b: a | b, (f.col(c).isNull() for c in df.columns))
+    df.persist(StorageLevel.MEMORY_AND_DISK)
 
-    errors = df.filter(null_rows)
-    clean = df.filter(~null_rows)
     output_name = Path(directory).getName() + ".parquet"
 
     # Might be useful to gather few test cases
     # clean.select(["latitude", "longitude", "grid_point"]).show(10)
+    try:
+        null_rows = reduce(lambda a, b: a | b, (f.col(c).isNull() for c in df.columns))
+        errors = df.filter(null_rows)
+        clean = df.filter(~null_rows)
+        
+        clean.write.parquet(f"/clean/opensky/states/{output_name}", mode="overwrite")
+        errors.write.parquet(f"/errors/opensky/states/{output_name}", mode="overwrite")
+    finally:
+        df.unpersist(blocking=True)
 
-    clean.write.parquet(f"/clean/opensky/states/{output_name}", mode="overwrite")
-    errors.write.parquet(f"/errors/opensky/states/{output_name}", mode="overwrite")
 
-for status in fs.listStatus(raw_path):
-    if status.isDirectory():
-        dir_name = status.getPath().toString()
-        print(f"Processing raw data from directory: {dir_name}")
-        process_directory(dir_name)
+if __name__ == "__main__":
+    try:
+        for status in fs.listStatus(RAW_PATH):
+            if status.isDirectory():
+                dir_name = status.getPath().toString()
+                print(f"Processing raw data from directory: {dir_name}")
+                process_directory(dir_name)
+
+    finally:
+        grid_matcher_bc.destroy(blocking=True)
+
