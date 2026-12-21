@@ -89,3 +89,7 @@ NiFi flows are not created automatically and must be imported after first startu
 > 2. Parameter Value Encoding: Plain text
 
 <!-- I did not verify it, but maybe you will have to configure ParameterProviders (enable and fetch) and then inherit secret ParameterContexts in contexts imported with flow definition. -->
+
+#### OpenMeteo_files_to_HDFS process group
+1. Enable all services in the process group.
+2. Start all processors in group.

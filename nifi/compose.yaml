@@ -23,6 +23,7 @@ services:
       - nifi_nar_extensions:/opt/nifi/nifi-current/nar_extensions
       - nifi_state:/opt/nifi/nifi-current/state
       - nifi_drivers:/opt/nifi/nifi-current/drivers
+      - openmeteo_data_nifi:/opt/nifi/openmeteo
 
 secrets:
   opensky_client_secret: 
@@ -51,3 +52,5 @@ volumes:
     name: bigdata_nifi_state 
   nifi_drivers:
     name: bigdata_nifi_drivers
+  openmeteo_data_nifi:
+    name: openmeteo-data
