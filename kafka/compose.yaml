@@ -34,8 +34,6 @@ services:
       # Keep Kafka data in the named Docker volume.
       KAFKA_LOG_DIRS: "/var/lib/kafka/data"
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
-    volumes:
-      - kafka_data:/var/lib/kafka/data
     healthcheck:
       test:
         - CMD-SHELL
@@ -48,6 +46,3 @@ services:
       retries: 12
       start_period: 40s
     stop_grace_period: 30s
-
-volumes:
-  kafka_data:

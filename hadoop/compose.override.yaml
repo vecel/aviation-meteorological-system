@@ -1,0 +1,20 @@
+services:
+  namenode:
+    ports:
+      - "9870:9870"
+    volumes:
+      - namenode:/hadoop/dfs
+
+  datanode_1:
+    volumes:
+      - datanode_1:/hadoop/dfs
+
+  datanode_2:
+    volumes:
+      - datanode_2:/hadoop/dfs
+
+
+volumes:
+  namenode:
+  datanode_1:
+  datanode_2:

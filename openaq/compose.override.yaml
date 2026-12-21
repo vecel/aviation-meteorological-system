@@ -1,0 +1,23 @@
+services:
+  openaq_ingestion:
+    secrets:
+      - source: openaq_api_key
+        target: /run/secrets/openaq_api_key
+    volumes:
+      - openaq_data:/app/data
+      - openaq_logs:/app/logs
+
+  openaq_kafka_uploader:
+    volumes:
+      - openaq_data:/app/data
+      - openaq_logs:/app/logs
+
+
+secrets:
+  openaq_api_key:
+    file: ../secrets/openaq_api_key.txt
+
+
+volumes:
+  openaq_data:
+  openaq_logs:

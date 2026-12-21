@@ -12,12 +12,8 @@ services:
     container_name: namenode
     hostname: namenode
     command: ["/opt/hadoop/init-hdfs.sh", "namenode"]
-    ports:
-      - "9870:9870"
     environment:
       ENSURE_NAMENODE_DIR: /hadoop/dfs/name
-    volumes:
-      - namenode:/hadoop/dfs
 
   datanode_1:
     <<: *hadoop_common
@@ -28,8 +24,6 @@ services:
         aliases: [datanode1]
     command: ["hdfs", "datanode"]
     depends_on: [namenode]
-    volumes:
-      - datanode_1:/hadoop/dfs
 
   datanode_2:
     <<: *hadoop_common
@@ -40,11 +34,3 @@ services:
         aliases: [datanode2]
     command: ["hdfs", "datanode"]
     depends_on: [namenode]
-    volumes:
-      - datanode_2:/hadoop/dfs
-
-
-volumes:
-  namenode:
-  datanode_1:
-  datanode_2:
