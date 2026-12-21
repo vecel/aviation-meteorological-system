@@ -4,7 +4,7 @@ x-hadoop: &hadoop_common
     context: .
     additional_contexts:
       geo_grid: ../common/geo_grid
-  env_file: ./config
+      hadoop_conf: ../common/hadoop_conf
 
 services:
   namenode:
@@ -17,7 +17,7 @@ services:
     environment:
       ENSURE_NAMENODE_DIR: /hadoop/dfs/name
     volumes:
-      - namenode_data:/hadoop/dfs
+      - namenode:/hadoop/dfs
 
   datanode_1:
     <<: *hadoop_common
@@ -29,7 +29,7 @@ services:
     command: ["hdfs", "datanode"]
     depends_on: [namenode]
     volumes:
-      - datanode1_data:/hadoop/dfs
+      - datanode_1:/hadoop/dfs
 
   datanode_2:
     <<: *hadoop_common
@@ -41,25 +41,10 @@ services:
     command: ["hdfs", "datanode"]
     depends_on: [namenode]
     volumes:
-      - datanode2_data:/hadoop/dfs
+      - datanode_2:/hadoop/dfs
 
-  resourcemanager:
-    <<: *hadoop_common
-    container_name: resourcemanager
-    hostname: resourcemanager
-    command: ["yarn", "resourcemanager"]
-
-  nodemanager:
-    <<: *hadoop_common
-    command: ["yarn", "nodemanager"]
-    container_name: nodemanager
-    depends_on:
-      - resourcemanager
 
 volumes:
-  namenode_data:
-    name: bigdata_namenode
-  datanode1_data:
-    name: bigdata_datanode_1
-  datanode2_data:
-    name: bigdata_datanode_2
+  namenode:
+  datanode_1:
+  datanode_2:

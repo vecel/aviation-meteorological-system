@@ -51,4 +51,3 @@ services:
 
 volumes:
   kafka_data:
-    name: kafka-data

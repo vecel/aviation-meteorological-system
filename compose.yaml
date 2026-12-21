@@ -1,3 +1,5 @@
+name: bigdata
+
 include:
   - hadoop/compose.yaml
   - kafka/compose.yml

@@ -5,6 +5,7 @@ services:
       context: .
       additional_contexts:
         common: ../common
+        hadoop_conf: ../common/hadoop_conf
     container_name: spark
     environment:
       PYSPARK_PYTHON: /opt/env/.venv/bin/python3
