@@ -1,10 +1,11 @@
 services:
   spark:
-    image: spark
+    image: local/spark:3.5.10
     build: 
       context: .
       additional_contexts:
         common: ../common
+        hadoop_conf: ../common/hadoop_conf
     container_name: spark
     environment:
       PYSPARK_PYTHON: /opt/env/.venv/bin/python3

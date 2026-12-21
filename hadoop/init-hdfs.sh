@@ -26,7 +26,6 @@ echo "Initializing warehouse directories"
 hdfs dfs -mkdir -p /raw
 hdfs dfs -chgrp -R raw /raw
 hdfs dfs -chmod -R 775 /raw
-# hdfs dfs -setfacl -R -m group:raw:rwx /raw
 
 hdfs dfs -mkdir -p /clean
 hdfs dfs -chgrp -R clean /clean

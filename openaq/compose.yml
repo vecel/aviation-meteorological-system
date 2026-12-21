@@ -1,10 +1,12 @@
+x-openaq: &openaq_common
+  image: local/openaq:1.0.0
+  build: .
+  restart: unless-stopped
+
 services:
   openaq_ingestion:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    <<: *openaq_common
     container_name: openaq_ingestion
-    restart: unless-stopped
     env_file:
       - path: .env
         required: false
@@ -21,11 +23,8 @@ services:
       - openaq_logs:/app/logs
 
   openaq_kafka_uploader:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    <<: *openaq_common
     container_name: openaq_kafka_uploader
-    restart: unless-stopped
     command: ["python", "upload_kafka.py"]
     environment:
       FILES_OUTPUT_DIR: "/app/data/output"
@@ -42,7 +41,6 @@ services:
 secrets:
   openaq_api_key:
     file: ../secrets/openaq_api_key.txt
-
 
 
 volumes:
