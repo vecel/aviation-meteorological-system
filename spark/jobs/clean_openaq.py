@@ -81,11 +81,6 @@ def process_directory(spark: SparkSession, directory: str) -> None:
         for field in SCHEMA.fields
     ]).persist(StorageLevel.MEMORY_AND_DISK)
 
-    # Identify records with null, empty, or incorrectly converted values.
-    float_fields = {
-        f.name for f in SCHEMA.fields if isinstance(f.dataType, (DoubleType, FloatType))
-    }
-
     conditions = []
 
     for field in SCHEMA.fields:
