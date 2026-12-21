@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 from functools import reduce
 from operator import or_
 
+from pyspark import StorageLevel
 from pyspark.sql import SparkSession, DataFrame
 from pyspark.sql import functions as F
 from pyspark.sql.types import (
@@ -78,7 +79,7 @@ def process_directory(spark: SparkSession, directory: str) -> None:
             else F.col(field.name).cast(field.dataType)
         ).alias(field.name)
         for field in SCHEMA.fields
-    ])
+    ]).persist(StorageLevel.MEMORY_AND_DISK)
 
     # Identify records with null, empty, or incorrectly converted values.
     float_fields = {
@@ -86,14 +87,20 @@ def process_directory(spark: SparkSession, directory: str) -> None:
     }
 
     conditions = []
-    for name in SCHEMA.fieldNames():
-        col = F.col(name)
-        cond = col.isNull() | (F.trim(col.cast("string")) == "")
 
-        if name in float_fields:
+    for field in SCHEMA.fields:
+        col = F.col(field.name)
+        cond = col.isNull()
+
+        if isinstance(field.dataType, StringType):
+            cond = cond | (F.trim(col) == "")
+
+        elif isinstance(field.dataType, (DoubleType, FloatType)):
             cond = cond | F.isnan(col)
 
         conditions.append(cond)
+
+    has_invalid_values = reduce(or_, conditions)
 
     has_invalid_values = reduce(or_, conditions)
     errors = converted_df.filter(has_invalid_values)
@@ -108,13 +115,17 @@ def process_directory(spark: SparkSession, directory: str) -> None:
             "DatetimeFromUTC",
             "Unit",
         ])
+        .withColumns({
+            "Year" : F.year("DatetimeFromUTC"),
+            "Month" : F.month("DatetimeFromUTC")
+        })
     )
 
     # Persist both datasets in Parquet format.
     # Writing the error dataset even when empty prevents stale results.
     timestamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
 
-    errors.coalesce(1).write.mode("overwrite").parquet(f"{ERROR_PATH}/{timestamp}")
+    errors.coalesce(1).write.mode("overwrite").partitionBy("Year", "Month").parquet(f"{ERROR_PATH}/{timestamp}")
     clean.coalesce(1).write.mode("overwrite").parquet(CLEAN_PATH)
 
 
