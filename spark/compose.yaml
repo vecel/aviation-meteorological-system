@@ -4,7 +4,7 @@ services:
     build: 
       context: .
       additional_contexts:
-        common: ../common
+        geo_grid: ../common/geo_grid
         hadoop_conf: ../common/hadoop_conf
     container_name: spark
     environment:
