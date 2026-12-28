@@ -69,6 +69,19 @@ In the STATUS column you should see UP entries only. If any container exited, in
 docker logs [NAME]
 ```
 
+## Isolated test environments
+
+Use `compose.test.yaml` to start only the required stack. Each test run must use a unique `TEST_RUN_ID`; it becomes the Compose project name, which isolates its containers, network, and named volumes from other runs. Services are selected with profiles: `hadoop`, `kafka`, `spark`, `nifi`, `openaq`, or `openaq-ingestion`. The `openaq` profile also starts Kafka for the uploader.
+
+```bash
+export TEST_RUN_ID="test-$(date +%s)-$$"
+docker compose -f compose.test.yaml --profile kafka up -d
+# Run the test, then remove its containers and data:
+docker compose -f compose.test.yaml down -v
+```
+
+For example, use `--profile hadoop` instead of `--profile kafka`, or pass multiple `--profile` options when a test needs multiple stacks. The `openaq-ingestion` profile requires `OPENAQ_TEST_API_KEY` in the environment. NiFi uses test-only login credentials in this Compose file. Do not reuse a run ID while its environment or volumes still exist.
+
 ### NiFi
 NiFi flows are not created automatically and must be imported after first startup.
 

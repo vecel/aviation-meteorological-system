@@ -1,0 +1,7 @@
+services:
+  kafka:
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+
+volumes:
+  kafka_data:
