@@ -9,8 +9,6 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --upgrade pip && pip install -r requirements.txt
 
-RUN mkdir -p /app/data/output /app/logs && chmod 777 /app/data/output
-
 COPY . .
 
 CMD ["python", "weather_app.py"]
