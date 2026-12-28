@@ -1,0 +1,27 @@
+services:
+  openmeteo_ingestion:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: openmeteo_ingestion
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      LATITUDE_MIN: "${LATITUDE_MIN:-35.5}"
+      LATITUDE_MAX: "${LATITUDE_MAX:-65.0}"
+      LONGITUDE_MIN: "${LONGITUDE_MIN:--10.0}"
+      LONGITUDE_MAX: "${LONGITUDE_MAX:-30.0}"
+      LAND_GRID_STEP: "${LAND_GRID_STEP:-1.3}"
+      SEA_GRID_STEP: "${SEA_GRID_STEP:-4.0}"
+      BATCH_SIZE: "${BATCH_SIZE:-50}"
+      POLL_INTERVAL_SECONDS: "${POLL_INTERVAL_SECONDS:-3600}"
+      INITIAL_PAST_DAYS: "${INITIAL_PAST_DAYS:-2}"
+    volumes:
+      - openmeteo_data:/app/data
+      - openmeteo_logs:/app/logs
+
+volumes:
+  openmeteo_data:
+  openmeteo_logs:
