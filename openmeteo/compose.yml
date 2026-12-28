@@ -5,6 +5,9 @@ services:
       dockerfile: Dockerfile
     container_name: openmeteo_ingestion
     restart: unless-stopped
+    depends_on:
+      kafka:
+        condition: service_healthy
     env_file:
       - path: .env
         required: false
@@ -18,11 +21,12 @@ services:
       BATCH_SIZE: "${BATCH_SIZE:-50}"
       POLL_INTERVAL_SECONDS: "${POLL_INTERVAL_SECONDS:-3600}"
       INITIAL_PAST_DAYS: "${INITIAL_PAST_DAYS:-2}"
+      KAFKA_BOOTSTRAP_SERVERS: "${KAFKA_BOOTSTRAP_SERVERS:-kafka:9092}"
+      KAFKA_TOPIC: "${KAFKA_TOPIC:-openmeteo-raw}"
     volumes:
       - openmeteo_data:/app/data
       - openmeteo_logs:/app/logs
 
 volumes:
   openmeteo_data:
-    name: openmeteo-data
   openmeteo_logs:
