@@ -8,6 +8,7 @@ services:
 
     volumes:
       - ../common/hadoop_conf:/etc/hadoop/conf:ro
+      - ./hbase-site.xml:/opt/hbase/conf/hbase-site.xml:ro
       - hbase-data:/var/lib/hbase
       - hbase-logs:/var/log/hbase
 

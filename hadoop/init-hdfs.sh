@@ -37,7 +37,7 @@ hdfs dfs -chmod -R 775 /errors
 
 hdfs dfs -mkdir -p /hbase
 hdfs dfs -chgrp -R hbase /hbase
-hdfs dfs -chmod -R 775 /hbase
+hdfs dfs -chmod -R 700 /hbase
 
 # Publish the reference grid once per HDFS instance and grid version.
 seed=/opt/hadoop/reference

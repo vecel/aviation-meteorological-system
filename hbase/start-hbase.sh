@@ -88,25 +88,30 @@ wait_for_tcp 127.0.0.1 2181
 start_daemon master
 start_daemon regionserver
 
-echo "Waiting for HBase cluster..."
+echo "Waiting for HBase meta region..."
 
-status_output=""
+meta_ready=false
+meta_output=""
 
 for ((i=0; i<60; i++)); do
-    status_output="$(printf 'status\n' | "$HBASE" shell -n 2>&1 || true)"
-
-    if grep -Eiq '[1-9][0-9]* active master,.*[1-9][0-9]* servers' <<< "$status_output"; then
+    if meta_output="$(
+        printf "scan 'hbase:meta', {COLUMN=>'info:regioninfo'}\n" |
+        "$HBASE" shell -n 2>&1
+    )" && ! grep -Eiq 'ERROR|Exception|FATAL' <<< "$meta_output"; then
+        meta_ready=true
         break
     fi
 
     sleep 5
 done
 
-if ! grep -Eiq '[1-9][0-9]* active master,.*[1-9][0-9]* servers' <<< "$status_output"; then
-    echo "ERROR: HBase cluster did not become ready." >&2
-    echo "$status_output"
+if [[ "$meta_ready" != true ]]; then
+    echo "ERROR: hbase:meta is not available." >&2
+    echo "$meta_output" >&2
     exit 1
 fi
+
+echo "HBase meta region is ready."
 
 echo "Initializing HBase tables..."
 /usr/local/bin/init-tables.sh
