@@ -4,6 +4,7 @@ include:
   - path:
     - hadoop/compose.yaml
     - hadoop/compose.override.yaml
+  - hbase/compose.yaml
   - path:
     - nifi/compose.yaml
     - nifi/compose.override.yaml
@@ -13,9 +14,8 @@ include:
   - path:
     - openaq/compose.yaml
     - openaq/compose.override.yaml
-  - spark/compose.yaml
-  - openaq/compose.yml
   - openmeteo/compose.yml
+  - spark/compose.yaml
 
 networks:
   default:
