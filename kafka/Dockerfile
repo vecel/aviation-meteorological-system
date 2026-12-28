@@ -8,6 +8,7 @@ VOLUME --unset /var/lib/kafka/data
 # Run the official image scripts as appuser, but make the added scripts executable.
 USER root
 COPY start.sh init.sh topics.conf /opt/kafka/
-RUN chmod 755 /opt/kafka/start.sh /opt/kafka/init.sh \
+RUN sed -i 's/\r$//' /opt/kafka/start.sh /opt/kafka/init.sh \
+    && chmod 755 /opt/kafka/start.sh /opt/kafka/init.sh \
     && chmod 644 /opt/kafka/topics.conf
 USER appuser
