@@ -35,6 +35,10 @@ hdfs dfs -mkdir -p /errors
 hdfs dfs -chgrp -R clean /errors
 hdfs dfs -chmod -R 775 /errors
 
+hdfs dfs -mkdir -p /hbase
+hdfs dfs -chgrp -R hbase /hbase
+hdfs dfs -chmod -R 775 /hbase
+
 # Publish the reference grid once per HDFS instance and grid version.
 seed=/opt/hadoop/reference
 grid_path=$(cat "$seed/hdfs-path")
