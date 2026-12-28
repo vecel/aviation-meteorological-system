@@ -1,4 +1,9 @@
+# syntax=docker/dockerfile:1-labs
 FROM apache/kafka:4.4.0
+
+VOLUME --unset /etc/kafka/secrets
+VOLUME --unset /mnt/shared/config
+VOLUME --unset /var/lib/kafka/data
 
 # Run the official image scripts as appuser, but make the added scripts executable.
 USER root

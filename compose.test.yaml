@@ -1,0 +1,12 @@
+name: bigdata
+
+include:
+  - hadoop/compose.yaml
+  - kafka/compose.yaml
+  - nifi/compose.yaml
+  - spark/compose.yaml
+  - openaq/compose.yaml
+
+networks:
+  default:
+    name: bigdata
