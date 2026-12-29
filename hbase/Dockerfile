@@ -2,14 +2,12 @@ FROM eclipse-temurin:11-jre-jammy
 
 ARG HBASE_VERSION=2.6.7
 
-ENV HBASE_HOME=/opt/hbase \
-    HBASE_CONF_DIR=/opt/hbase/conf \
-    HADOOP_CONF_DIR=/etc/hadoop/conf \
+ENV HBASE_CLASSPATH=/etc/hadoop/conf \
+    HBASE_HOME=/opt/hbase \
     HBASE_LOG_DIR=/var/log/hbase \
     HBASE_PID_DIR=/var/run/hbase \
-    HBASE_HEAPSIZE=1024 \
-    HBASE_ZK_HEAPSIZE=256
-
+    HADOOP_CONF_DIR=/etc/hadoop/conf
+    
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
         bash ca-certificates curl passwd procps && \
@@ -36,15 +34,6 @@ RUN set -eux; \
     mkdir -p "$HBASE_HOME"; \
     tar -xzf "$ARCHIVE" --strip-components=1 -C "$HBASE_HOME"; \
     rm -f "$ARCHIVE" "$CHECKSUM"
-
-RUN printf '%s\n' \
-    'export HBASE_MANAGES_ZK=false' \
-    'export HBASE_HEAPSIZE="${HBASE_HEAPSIZE:-1024}"' \
-    'export HBASE_ZK_HEAPSIZE="${HBASE_ZK_HEAPSIZE:-256}"' \
-    'export HBASE_LOG_DIR="${HBASE_LOG_DIR:-/var/log/hbase}"' \
-    'export HBASE_PID_DIR="${HBASE_PID_DIR:-/var/run/hbase}"' \
-    'export HBASE_CLASSPATH="${HADOOP_CONF_DIR}:${HBASE_CLASSPATH:-}"' \
-    > "$HBASE_HOME/conf/hbase-env.sh"
 
 COPY hbase-site.xml /opt/hbase/conf/hbase-site.xml
 COPY start-hbase.sh init-tables.sh /usr/local/bin/

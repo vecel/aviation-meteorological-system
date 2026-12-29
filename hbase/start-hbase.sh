@@ -16,7 +16,7 @@ mkdir -p \
 for file in \
     "${HADOOP_CONF_DIR}/core-site.xml" \
     "${HADOOP_CONF_DIR}/hdfs-site.xml" \
-    "${HBASE_CONF_DIR}/hbase-site.xml"; do
+    "${HBASE_HOME}/conf/hbase-site.xml"; do
     [[ -r "$file" ]] || {
         echo "ERROR: Missing configuration: $file" >&2
         exit 1
