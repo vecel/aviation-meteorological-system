@@ -1,8 +1,7 @@
 services:
   openmeteo_ingestion:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    build: .
+    image: local/openmeteo:1.0.0
     container_name: openmeteo_ingestion
     restart: unless-stopped
     env_file:
@@ -18,10 +17,5 @@ services:
       BATCH_SIZE: "${BATCH_SIZE:-50}"
       POLL_INTERVAL_SECONDS: "${POLL_INTERVAL_SECONDS:-3600}"
       INITIAL_PAST_DAYS: "${INITIAL_PAST_DAYS:-2}"
-    volumes:
-      - openmeteo_data:/app/data
-      - openmeteo_logs:/app/logs
+    
 
-volumes:
-  openmeteo_data:
-  openmeteo_logs:

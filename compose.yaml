@@ -16,8 +16,10 @@ include:
   - path:
     - hive/compose.yaml
     - hive/compose.override.yaml
+  - path:
+    - openmeteo/compose.yaml
+    - openmeteo/compose.override.yaml
   - spark/compose.yaml
-  - openmeteo/compose.yml
 
 networks:
   default:

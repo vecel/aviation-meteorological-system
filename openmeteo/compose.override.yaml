@@ -1,0 +1,9 @@
+services:
+  openmeteo_ingestion:
+    volumes:
+      - openmeteo_data:/app/data
+      - openmeteo_logs:/app/logs
+
+volumes:
+  openmeteo_data:
+  openmeteo_logs:

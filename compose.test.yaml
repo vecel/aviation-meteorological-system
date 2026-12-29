@@ -7,6 +7,7 @@ include:
   - spark/compose.yaml
   - openaq/compose.yaml
   - hive/compose.yaml
+  - openmeteo/compose.yaml
 
 networks:
   default:
