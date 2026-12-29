@@ -13,8 +13,10 @@ include:
   - path:
     - openaq/compose.yaml
     - openaq/compose.override.yaml
+  - path:
+    - hive/compose.yaml
+    - hive/compose.override.yaml
   - spark/compose.yaml
-  - openaq/compose.yml
   - openmeteo/compose.yml
 
 networks:
