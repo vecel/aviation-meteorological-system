@@ -57,6 +57,28 @@ wait_for_tcp() {
     return 1
 }
 
+wait_for_hdfs_dir() {
+    local status
+
+    echo "Waiting for HDFS /hbase initialization..."
+
+    for ((i=0; i<60; i++)); do
+        if status="$(
+            "$HBASE" org.apache.hadoop.fs.FsShell \
+                -stat '%F:%u:%g:%a' /hbase 2>/dev/null
+        )" && [[ "$status" == "directory:hbase:hbase:700" ]]; then
+            echo "HDFS /hbase is ready."
+            return 0
+        fi
+
+        sleep 5
+    done
+
+    echo "ERROR: HDFS /hbase initialization timed out." >&2
+    echo "Expected: directory:hbase:hbase:700" >&2
+    return 1
+}
+
 wait_for_daemon() {
     local daemon="$1"
 
@@ -84,6 +106,8 @@ rm -f "${HBASE_PID_DIR}"/*.pid
 
 start_daemon zookeeper
 wait_for_tcp 127.0.0.1 2181
+
+wait_for_hdfs_dir
 
 start_daemon master
 start_daemon regionserver
