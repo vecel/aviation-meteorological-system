@@ -26,7 +26,6 @@ echo "Initializing warehouse directories"
 hdfs dfs -mkdir -p /raw
 hdfs dfs -chgrp -R raw /raw
 hdfs dfs -chmod -R 775 /raw
-# hdfs dfs -setfacl -R -m group:raw:rwx /raw
 
 hdfs dfs -mkdir -p /clean
 hdfs dfs -chgrp -R clean /clean
@@ -35,6 +34,13 @@ hdfs dfs -chmod -R 775 /clean
 hdfs dfs -mkdir -p /errors
 hdfs dfs -chgrp -R clean /errors
 hdfs dfs -chmod -R 775 /errors
+
+# Hive: temporary files and its own tables.
+hdfs dfs -mkdir -p /tmp
+hdfs dfs -chmod 1777 /tmp
+
+hdfs dfs -mkdir -p /warehouse
+hdfs dfs -chown hive:hive /warehouse
 
 # Publish the reference grid once per HDFS instance and grid version.
 seed=/opt/hadoop/reference

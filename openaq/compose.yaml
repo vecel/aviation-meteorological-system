@@ -1,10 +1,12 @@
+x-openaq: &openaq_common
+  image: local/openaq:1.0.0
+  build: .
+  restart: unless-stopped
+
 services:
   openaq_ingestion:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    <<: *openaq_common
     container_name: openaq_ingestion
-    restart: unless-stopped
     env_file:
       - path: .env
         required: false
@@ -13,19 +15,10 @@ services:
       LATITUDE_MAX: "${LATITUDE_MAX:-65.0}"
       LONGITUDE_MIN: "${LONGITUDE_MIN:--10.0}"
       LONGITUDE_MAX: "${LONGITUDE_MAX:-30.0}"
-    secrets:
-      - source: openaq_api_key
-        target: /run/secrets/openaq_api_key
-    volumes:
-      - openaq_data:/app/data
-      - openaq_logs:/app/logs
 
   openaq_kafka_uploader:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    <<: *openaq_common
     container_name: openaq_kafka_uploader
-    restart: unless-stopped
     command: ["python", "upload_kafka.py"]
     environment:
       FILES_OUTPUT_DIR: "/app/data/output"
@@ -34,17 +27,3 @@ services:
       UPLOAD_POLL_INTERVAL: "1"
       KAFKA_RETRY_INTERVAL: "5"
       KAFKA_ACK_TIMEOUT: "60"
-    volumes:
-      - openaq_data:/app/data
-      - openaq_logs:/app/logs
-
-
-secrets:
-  openaq_api_key:
-    file: ../secrets/openaq_api_key.txt
-
-
-
-volumes:
-  openaq_data:
-  openaq_logs:

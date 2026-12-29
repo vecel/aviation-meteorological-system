@@ -1,10 +1,25 @@
+name: bigdata
+
 include:
-  - hadoop/compose.yaml
-  - kafka/compose.yml
-  - nifi/compose.yaml
+  - path:
+    - hadoop/compose.yaml
+    - hadoop/compose.override.yaml
+  - path:
+    - nifi/compose.yaml
+    - nifi/compose.override.yaml
+  - path:
+    - kafka/compose.yaml
+    - kafka/compose.override.yaml
+  - path:
+    - openaq/compose.yaml
+    - openaq/compose.override.yaml
+  - path:
+    - hive/compose.yaml
+    - hive/compose.override.yaml
+  - path:
+    - openmeteo/compose.yaml
+    - openmeteo/compose.override.yaml
   - spark/compose.yaml
-  - openaq/compose.yml
-  - openmeteo/compose.yml
 
 networks:
   default:

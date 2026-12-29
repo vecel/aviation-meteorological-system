@@ -1,0 +1,10 @@
+services:
+  hive:
+    ports:
+      - "10000:10000"
+      - "10002:10002"
+    volumes:
+      - hive_metastore:/opt/hive/metastore
+
+volumes:
+  hive_metastore:
