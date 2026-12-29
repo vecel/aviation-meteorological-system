@@ -36,7 +36,7 @@ hdfs dfs -chgrp -R clean /errors
 hdfs dfs -chmod -R 775 /errors
 
 hdfs dfs -mkdir -p /hbase
-hdfs dfs -chgrp -R hbase /hbase
+hdfs dfs -chown -R hbase:hbase /hbase
 hdfs dfs -chmod -R 700 /hbase
 
 # Publish the reference grid once per HDFS instance and grid version.
