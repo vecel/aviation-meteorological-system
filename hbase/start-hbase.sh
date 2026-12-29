@@ -66,7 +66,7 @@ wait_for_hdfs_dir() {
         if status="$(
             "$HBASE" org.apache.hadoop.fs.FsShell \
                 -stat '%F:%u:%g:%a' /hbase 2>/dev/null
-        )" && [[ "$status" == "directory:hbase:hbase:700" ]]; then
+        )" && [[ "$status" =~ ^directory:hbase:hbase:(700|711)$ ]]; then
             echo "HDFS /hbase is ready."
             return 0
         fi
@@ -75,7 +75,7 @@ wait_for_hdfs_dir() {
     done
 
     echo "ERROR: HDFS /hbase initialization timed out." >&2
-    echo "Expected: directory:hbase:hbase:700" >&2
+    echo "Expected: directory:hbase:hbase:(700|711)" >&2
     return 1
 }
 
