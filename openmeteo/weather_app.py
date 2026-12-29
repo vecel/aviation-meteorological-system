@@ -1,9 +1,8 @@
-from datetime import datetime, timezone
 from pathlib import Path
 from time import monotonic, sleep
 from typing import List
-from uuid import uuid4
 
+from confluent_kafka import Producer
 from global_land_mask import globe
 import numpy as np
 import pandas as pd
@@ -13,6 +12,9 @@ from toolkit import build_logger, write_csv_safely
 from toolkit.api._parameters import (
     BATCH_SIZE,
     INITIAL_PAST_DAYS,
+    KAFKA_BOOTSTRAP_SERVERS,
+    KAFKA_DELIVERY_TIMEOUT_SECONDS,
+    KAFKA_TOPIC,
     LAND_GRID_STEP,
     LATITUDE_LIMITS,
     LONGITUDE_LIMITS,
@@ -23,7 +25,6 @@ from toolkit.api._parameters import (
 DATA_FOLDER_PATH = Path("/app/data")
 GRID_CSV = DATA_FOLDER_PATH / "grid_points.csv"
 STATE_CSV = DATA_FOLDER_PATH / "grid_state.csv"
-FILES_OUTPUT_DIR = Path("/app/data/output")
 APP_LOG_PATH = Path("/app/logs/weather_app.log")
 
 OPENMETEO_URL = "https://api.open-meteo.com/v1/forecast"
@@ -40,17 +41,55 @@ HOURLY_VARIABLES = [
 ]
 
 
-def _write_batch_atomic(df: pd.DataFrame, output_dir: Path) -> Path:
-    output_dir.mkdir(parents=True, exist_ok=True)
-    timestamp_str = datetime.now(timezone.utc).strftime("%Y-%m-%d_%H-%M-%S")
-    unique_suffix = uuid4().hex[:8]
-    final_name = f"{timestamp_str}_{unique_suffix}.csv"
-    temp_path = output_dir / f".{final_name}"
-    final_path = output_dir / final_name
+def _create_producer(
+    bootstrap_servers: str = KAFKA_BOOTSTRAP_SERVERS,
+    delivery_timeout_s: int = KAFKA_DELIVERY_TIMEOUT_SECONDS,
+) -> Producer:
+    """Create a producer that waits for all replicas and does not duplicate on its own retries."""
+    return Producer({
+        "bootstrap.servers": bootstrap_servers,
+        "acks": "all",
+        "enable.idempotence": True,
+        "message.timeout.ms": delivery_timeout_s * 1000,
+    })
 
-    df.to_csv(temp_path, index=False)
-    temp_path.replace(final_path)
-    return final_path
+
+def _publish_batch(
+    producer: Producer,
+    df: pd.DataFrame,
+    topic: str = KAFKA_TOPIC,
+    delivery_timeout_s: int = KAFKA_DELIVERY_TIMEOUT_SECONDS,
+) -> int:
+    """Send one CSV message (header included) per point and wait for every delivery.
+
+    Raises RuntimeError when any message is not confirmed, so the caller does not
+    advance the state. Messages delivered before the failure are sent again on the
+    next attempt, so consumers should drop duplicates by (PointKey, time).
+    """
+    errors: list = []
+
+    def on_delivery(err, _msg) -> None:
+        if err is not None:
+            errors.append(err)
+
+    sent = 0
+    for point_key, point_df in df.groupby("PointKey", sort=False):
+        producer.produce(
+            topic,
+            key=str(point_key),
+            value=point_df.to_csv(index=False, lineterminator="\n").encode("utf-8"),
+            on_delivery=on_delivery,
+        )
+        producer.poll(0)
+        sent += 1
+
+    not_sent = producer.flush(delivery_timeout_s + 5)
+    if not_sent or errors:
+        raise RuntimeError(
+            f"Kafka delivery failed: {not_sent} messages not sent, {len(errors)} errors"
+            + (f", first: {errors[0]}" if errors else "")
+        )
+    return sent
 
 
 def _north_africa_mask(lat: np.ndarray, lon: np.ndarray) -> np.ndarray:
@@ -127,6 +166,7 @@ def _resolve_past_days(batch_df: pd.DataFrame, now_utc: pd.Timestamp) -> int:
 
 REQUEST_ATTEMPTS = 3
 
+
 def _get_with_retries(params: dict, logger) -> requests.Response:
     """GET with retries for 429, 5xx and network errors."""
     for attempt in range(1, REQUEST_ATTEMPTS + 1):
@@ -201,8 +241,7 @@ def _fetch_batch(batch_df: pd.DataFrame, logger) -> List[pd.DataFrame]:
     return frames
 
 STATE_SAVE_EVERY = 10
-
-def run_cycle(state_df: pd.DataFrame, logger) -> pd.DataFrame:
+def run_cycle(state_df: pd.DataFrame, producer: Producer, logger) -> pd.DataFrame:
     logger.info("Starting Open-Meteo ingestion cycle for %d points", len(state_df))
     unsaved = 0
 
@@ -218,7 +257,12 @@ def run_cycle(state_df: pd.DataFrame, logger) -> pd.DataFrame:
 
             if frames:
                 combined_df = pd.concat(frames, ignore_index=True)
-                published_path = _write_batch_atomic(combined_df, FILES_OUTPUT_DIR)
+                try:
+                    _publish_batch(producer, combined_df)
+                except Exception:
+                    logger.exception("Failed to publish batch starting at index %d to Kafka", start_idx)
+                    sleep(3.0)
+                    continue
 
                 max_times = combined_df.groupby("PointKey")["time"].max()
                 mask = state_df["PointKey"].isin(max_times.index)
@@ -229,11 +273,11 @@ def run_cycle(state_df: pd.DataFrame, logger) -> pd.DataFrame:
                     write_csv_safely(df=state_df, target_path=STATE_CSV, logger=logger)
                     unsaved = 0
                 logger.info(
-                    "Published %d rows (batch %d-%d) to %s",
+                    "Published %d rows (batch %d-%d) to Kafka topic %s",
                     len(combined_df),
                     start_idx,
                     start_idx + len(batch_df) - 1,
-                    published_path,
+                    KAFKA_TOPIC,
                 )
 
             sleep(2.5)
@@ -250,10 +294,11 @@ def run_cycle(state_df: pd.DataFrame, logger) -> pd.DataFrame:
 def main() -> None:
     logger = build_logger(name="openmeteo_ingestion", log_path=APP_LOG_PATH, verbose=False)
     state_df = _load_or_init_state(logger)
+    producer = _create_producer()
 
     while True:
         cycle_start = monotonic()
-        state_df = run_cycle(state_df, logger)
+        state_df = run_cycle(state_df, producer, logger)
         elapsed = monotonic() - cycle_start
         sleep_time = max(0.0, POLL_INTERVAL_SECONDS - elapsed)
         logger.info("Sleeping %.1fs until next cycle", sleep_time)

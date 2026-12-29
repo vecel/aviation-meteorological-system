@@ -50,3 +50,7 @@ SEA_GRID_STEP: float = float(os.getenv("SEA_GRID_STEP", "4.0"))
 BATCH_SIZE: int = int(os.getenv("BATCH_SIZE", "50"))
 POLL_INTERVAL_SECONDS: int = int(os.getenv("POLL_INTERVAL_SECONDS", "3600"))
 INITIAL_PAST_DAYS: int = int(os.getenv("INITIAL_PAST_DAYS", "2"))
+
+KAFKA_BOOTSTRAP_SERVERS: str = os.getenv("KAFKA_BOOTSTRAP_SERVERS", "kafka:9092")
+KAFKA_TOPIC: str = os.getenv("KAFKA_TOPIC", "openmeteo-raw")
+KAFKA_DELIVERY_TIMEOUT_SECONDS: int = int(os.getenv("KAFKA_DELIVERY_TIMEOUT_SECONDS", "60"))
