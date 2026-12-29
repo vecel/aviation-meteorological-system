@@ -6,23 +6,9 @@ services:
     build: .
     restart: unless-stopped
 
-    volumes:
-      - ../common/hadoop_conf:/etc/hadoop/conf:ro
-      - ./hbase-site.xml:/opt/hbase/conf/hbase-site.xml:ro
-      - hbase-data:/var/lib/hbase
-      - hbase-logs:/var/log/hbase
-
-    ports:
-      - "9090:9090" 
-      - "16010:16010"
-
     healthcheck:
       test: ["CMD-SHELL", "/opt/hbase/bin/hbase-daemon.sh status zookeeper >/dev/null 2>&1 && /opt/hbase/bin/hbase-daemon.sh status master >/dev/null 2>&1 && /opt/hbase/bin/hbase-daemon.sh status regionserver >/dev/null 2>&1 && /opt/hbase/bin/hbase-daemon.sh status thrift >/dev/null 2>&1"]
       interval: 30s
       timeout: 10s
       retries: 3
       start_period: 180s
-
-volumes:
-  hbase-data:
-  hbase-logs:
