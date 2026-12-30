@@ -39,6 +39,13 @@ hdfs dfs -mkdir -p /hbase
 hdfs dfs -chown -R hbase:hbase /hbase
 hdfs dfs -chmod -R 700 /hbase
 
+# Hive: temporary files and its own tables.
+hdfs dfs -mkdir -p /tmp
+hdfs dfs -chmod 1777 /tmp
+
+hdfs dfs -mkdir -p /warehouse
+hdfs dfs -chown hive:hive /warehouse
+
 # Publish the reference grid once per HDFS instance and grid version.
 seed=/opt/hadoop/reference
 grid_path=$(cat "$seed/hdfs-path")

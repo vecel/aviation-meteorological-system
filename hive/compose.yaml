@@ -1,0 +1,10 @@
+services:
+  hive:
+    image: local/hive:4.2.1
+    build:
+      context: .
+      additional_contexts:
+        hadoop_conf: ../common/hadoop_conf
+    container_name: hive
+    hostname: hive
+    depends_on: [namenode]

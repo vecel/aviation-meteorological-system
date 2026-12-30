@@ -3,9 +3,11 @@ name: bigdata
 include:
   - hadoop/compose.yaml
   - hbase/compose.yaml
+  - hive/compose.yaml
   - kafka/compose.yaml
   - nifi/compose.yaml
   - openaq/compose.yaml
+  - openmeteo/compose.yaml
   - spark/compose.yaml
 
 networks:
