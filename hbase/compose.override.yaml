@@ -1,0 +1,15 @@
+services:
+  hbase:
+    ports:
+      - "9090:9090"
+      - "16010:16010"
+
+    volumes:
+      - ../common/hadoop_conf:/etc/hadoop/conf:ro
+      - ./hbase-site.xml:/opt/hbase/conf/hbase-site.xml:ro
+      - hbase-data:/var/lib/hbase
+      - hbase-logs:/var/log/hbase
+
+volumes:
+  hbase-data:
+  hbase-logs:

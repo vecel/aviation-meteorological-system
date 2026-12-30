@@ -5,6 +5,12 @@ include:
     - hadoop/compose.yaml
     - hadoop/compose.override.yaml
   - path:
+    - hbase/compose.yaml
+    - hbase/compose.override.yaml
+  - path:
+    - hive/compose.yaml
+    - hive/compose.override.yaml
+  - path:
     - nifi/compose.yaml
     - nifi/compose.override.yaml
   - path:
@@ -13,9 +19,6 @@ include:
   - path:
     - openaq/compose.yaml
     - openaq/compose.override.yaml
-  - path:
-    - hive/compose.yaml
-    - hive/compose.override.yaml
   - path:
     - openmeteo/compose.yaml
     - openmeteo/compose.override.yaml

@@ -1,0 +1,14 @@
+services:
+  hbase:
+    image: local/hbase:2.6.7
+    container_name: hbase
+    hostname: hbase
+    build: .
+    restart: unless-stopped
+
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/hbase/bin/hbase-daemon.sh status zookeeper >/dev/null 2>&1 && /opt/hbase/bin/hbase-daemon.sh status master >/dev/null 2>&1 && /opt/hbase/bin/hbase-daemon.sh status regionserver >/dev/null 2>&1 && /opt/hbase/bin/hbase-daemon.sh status thrift >/dev/null 2>&1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 180s
