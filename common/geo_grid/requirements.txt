@@ -1,3 +1,5 @@
 numpy
+pandas
+pyarrow>=4.0.0
 pyproj
 scipy

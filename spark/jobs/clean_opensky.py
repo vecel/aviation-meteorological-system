@@ -8,7 +8,7 @@ from typing import Iterator, Tuple
 import numpy as np
 import pandas as pd
 
-from nearest import GridMatcher, load_grid_axes
+from nearest import GridMatcher, load_grid_axes, GRID_URL
 
 spark = SparkSession.builder.getOrCreate()
 context = spark.sparkContext
@@ -47,7 +47,7 @@ RAW_PATH = Path("/raw/opensky/states")
 # DRIVER: execute once per Spark application
 # ============================================================
 
-lat_axis, lon_axis = load_grid_axes()
+lat_axis, lon_axis = load_grid_axes(GRID_URL)
 matcher = GridMatcher(lat_axis, lon_axis)
 matcher.prepare(k=GRID_K)
 grid_matcher_bc = spark.sparkContext.broadcast(matcher)
@@ -139,4 +139,3 @@ if __name__ == "__main__":
 
     finally:
         grid_matcher_bc.destroy(blocking=True)
-
