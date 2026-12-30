@@ -16,5 +16,5 @@ case "${1:-}" in
 esac
 
 docker exec spark /opt/spark/bin/spark-submit \
-    --py-files /opt/env/nearest.py \
+    --py-files /opt/env/nearest.py,/opt/env/_grid_matcher.py,/opt/env/_load_grid_axes.py \
     /opt/spark/jobs/$JOB_NAME

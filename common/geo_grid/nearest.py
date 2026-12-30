@@ -2,8 +2,8 @@
 
 from functools import lru_cache
 
-from ._grid_matcher import GridMatcher
-from ._load_grid_axes import load_grid_axes
+from _grid_matcher import GridMatcher
+from _load_grid_axes import load_grid_axes
 
 GRID_URL = "http://namenode:9870/webhdfs/v1/reference/geo_grid/v1/grid_points.csv?op=OPEN"
 
