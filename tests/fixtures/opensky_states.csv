@@ -1,0 +1,5 @@
+timestamp,icao24,callsign,origin_country,time_position,last_contact,longitude,latitude,baro_altitude,on_ground,velocity,true_track,vertical_rate,sensors,geo_altitude,squawk,spi,position_source
+1797865946,39de4f,TVF24UK,France,1797865945,1797865946,6.7096,44.2028,9479.28,false,181.68,331.04,7.48,,9334.5,1000,false,0
+1797865946,39de4f,TVF24UK,France,1797865945,1797865946,6.7096,44.2028,9479.28,false,181.68,331.04,7.48,,9334.5,1000,false,0
+1797865946,,TVF6733,France,1797865946,1797865946,6.9383,38.664,11582.4,false,196.72,332.76,0.0,,11574.78,1000,false,0
+,39de57,TVF52LE,France,1797865635,1797865641,-8.6748,41.2383,-7.62,true,4.37,168.75,,,,1000,false,0
